@@ -8,6 +8,7 @@ All notable changes to the WSNP Viewer are written here. The format follows
 
 ### Changed
 
+- The validator follows the Internet-Draft of the format (`draft-santos-wsnp-format-00`, in `wsnp-format`): a file whose entries add up to more than 4 294 967 295 bytes uncompressed, or whose `manifest.json` is over 64 MiB, is refused as too large, and every record of `files` needs its `source`. PageKeep and this viewer's conversion already write files that pass. The reference tools in `tests/` were copied again from PageKeep.
 - The macOS workflow (`release-mac.yml`) runs the packaging smoke test of `main` on the tag it builds, so a fix to the test reaches an older release; the test of the `.icns` asks for the pictures electron-builder makes (16 to 512 pixels), not a 1024 one it never makes.
 
 ### Fixed

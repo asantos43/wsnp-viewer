@@ -122,6 +122,7 @@ export const ptBR: Record<MessageKey, string> = {
   'issue.newer-version': 'Ele foi feito por uma versão mais nova do formato do que este visualizador entende.',
   'issue.no-manifest': 'Ele não tem manifest.json, a lista que descreve o snapshot.',
   'issue.manifest-json': 'O manifest.json não é válido.',
+  'issue.too-large': 'O arquivo é grande demais: um .wsnp tem no máximo 4 GB descompactados, e o manifesto no máximo 64 MB.',
   'issue.format': 'O manifest.json não diz que isto é um snapshot WSNP.',
   'issue.bad-version': 'O manifest.json tem uma versão de formato que este visualizador não entende.',
   'issue.field': 'O manifesto não tem “{field}”, ou o valor é do tipo errado.',

@@ -51,5 +51,5 @@ const MEDIA_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i
 
 /** Whether one record of `files` is well formed (FORMAT.md section 6). */
 export function isFileRecord(f: unknown): f is ManifestFile {
-  return isObject(f) && isString(f.path) && isString(f.media_type) && MEDIA_TYPE.test(f.media_type) && isNumber(f.bytes) && Number.isInteger(f.bytes) && f.bytes >= 0 && isString(f.sha256) && /^[0-9a-f]{64}$/.test(f.sha256)
+  return isObject(f) && isString(f.path) && isString(f.media_type) && MEDIA_TYPE.test(f.media_type) && isNumber(f.bytes) && Number.isInteger(f.bytes) && f.bytes >= 0 && isString(f.sha256) && /^[0-9a-f]{64}$/.test(f.sha256) && isString(f.source)
 }

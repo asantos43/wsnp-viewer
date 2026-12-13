@@ -17,6 +17,9 @@ export type OpenResult =
   | { ok: false; issues: Issue[]; omitted: number }
 
 const MAX_ISSUES = 50
+/** FORMAT.md section 2: all the entries together, and manifest.json, uncompressed. */
+const MAX_TOTAL_SIZE = 2 ** 32 - 1
+const MAX_MANIFEST_SIZE = 64 * 2 ** 20
 const ARCHIVE_CODES: Record<ArchiveError['code'], IssueCode> = {
   'not-zip': 'not-zip',
   zip64: 'zip64',
@@ -77,9 +80,12 @@ async function check(archive: Archive): Promise<OpenResult> {
   // 3. a protected file (FORMAT.md section 9) is recognised by `encryption.json`
   if (archive.get('encryption.json')) return refuse([{ code: 'protected' }])
 
+  // the size limits (FORMAT.md section 2), in the sizes the ZIP declares; the reader never gives more than those
+  if (archive.entries.reduce((total, entry) => total + entry.size, 0) > MAX_TOTAL_SIZE) return refuse([{ code: 'too-large' }])
+
   // 4. and 5. the manifest
   if (!archive.get('manifest.json')) return refuse([{ code: 'no-manifest' }])
-  if (archive.get('manifest.json')!.size > 64 * 2 ** 20) return refuse([{ code: 'manifest-json', detail: 'too large' }])
+  if (archive.get('manifest.json')!.size > MAX_MANIFEST_SIZE) return refuse([{ code: 'too-large', path: 'manifest.json' }])
   let raw: unknown
   try {
     raw = JSON.parse((await archive.read('manifest.json')).toString('utf8'))
