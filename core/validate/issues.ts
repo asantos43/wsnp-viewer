@@ -8,6 +8,7 @@ export const ISSUE_CODES = [
   'zip64',
   'zip-encrypted',
   'zip-method',
+  'too-large',
   'first-entry',
   'unsafe-path',
   'path-clash',

@@ -5,7 +5,7 @@ export interface ManifestFile {
   media_type: string
   bytes: number
   sha256: string
-  source?: string
+  source: string
 }
 
 export interface ManifestSource {

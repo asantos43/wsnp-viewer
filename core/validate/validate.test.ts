@@ -186,7 +186,7 @@ describe('openWsnp: the entries', () => {
     const result = await openWsnp(target)
     expect(result.ok ? [] : result.issues).toEqual([{ code: 'entry-not-listed', path: 'assets/files/loose.pdf' }])
 
-    const missing = await withManifest((m) => (m.files as Record<string, unknown>[]).push({ path: 'assets/images/gone.png', media_type: 'image/png', bytes: 1, sha256: sha256(Buffer.from('x')) }))
+    const missing = await withManifest((m) => (m.files as Record<string, unknown>[]).push({ path: 'assets/images/gone.png', media_type: 'image/png', bytes: 1, sha256: sha256(Buffer.from('x')), source: 'page' }))
     const gone = await openWsnp(missing)
     expect(gone.ok ? [] : gone.issues).toEqual([{ code: 'file-missing', path: 'assets/images/gone.png' }])
   })
@@ -198,7 +198,7 @@ describe('openWsnp: the entries', () => {
   })
 
   it('needs every record of "files" to be well formed', async () => {
-    for (const change of [(f: Record<string, unknown>) => delete f.media_type, (f: Record<string, unknown>) => (f.media_type = 'not a type'), (f: Record<string, unknown>) => (f.sha256 = 'ABC'), (f: Record<string, unknown>) => (f.bytes = -1)]) {
+    for (const change of [(f: Record<string, unknown>) => delete f.media_type, (f: Record<string, unknown>) => (f.media_type = 'not a type'), (f: Record<string, unknown>) => (f.sha256 = 'ABC'), (f: Record<string, unknown>) => (f.bytes = -1), (f: Record<string, unknown>) => delete f.source]) {
       const target = await withManifest((m) => change((m.files as Record<string, unknown>[])[1]))
       const result = await openWsnp(target)
       expect(result.ok ? [] : result.issues.map((i) => i.code)).toContain('file-record')

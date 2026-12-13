@@ -120,6 +120,7 @@ export const en = {
   'issue.newer-version': 'It was made by a newer version of the format than this viewer understands.',
   'issue.no-manifest': 'It has no manifest.json, the list that describes the snapshot.',
   'issue.manifest-json': 'manifest.json is not valid.',
+  'issue.too-large': 'The file is too large: a .wsnp holds at most 4 GB uncompressed, and its manifest at most 64 MB.',
   'issue.format': 'manifest.json does not say this is a WSNP snapshot.',
   'issue.bad-version': 'manifest.json has a format version this viewer does not understand.',
   'issue.field': 'The manifest is missing “{field}”, or it has the wrong kind of value.',

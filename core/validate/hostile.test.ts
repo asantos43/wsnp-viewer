@@ -55,9 +55,9 @@ describe('an entry that lies about its size', () => {
     const files = sampleFiles()
     const manifest = manifestFor(files)
     await writeZip(file, [{ name: 'mimetype', data: WSNP_TYPE }, { name: 'manifest.json', data: JSON.stringify(manifest) }, ...files.map((f) => ({ name: f.path, data: f.data }))])
-    declareSize(file, 'assets/images/logo.png', 0xfffffffe)
+    declareSize(file, 'assets/images/logo.png', 0x7ffffffe)
     const registry = new SnapshotRegistry()
-    // The manifest says the file has its real size, the directory says 4 GB: opening refuses the disagreement.
+    // The manifest says the file has its real size, the directory says 2 GB: opening refuses the disagreement.
     const outcome = await registry.openPath(file)
     expect(outcome.ok).toBe(false)
     expect(outcome.ok ? [] : outcome.issues.map((i) => i.code)).toContain('size-mismatch')
@@ -93,8 +93,19 @@ describe('a manifest that is too big', () => {
     const started = Date.now()
     const result = await openWsnp(file)
     expect(result.ok).toBe(false)
-    expect(result.ok ? [] : result.issues.map((i) => i.code)).toEqual(['manifest-json'])
+    expect(result.ok ? [] : result.issues.map((i) => i.code)).toEqual(['too-large'])
     expect(Date.now() - started).toBeLessThan(2000)
+  })
+})
+
+describe('a file that is too big as a whole', () => {
+  it('is refused when its entries add up to more than 4 294 967 295 bytes uncompressed (FORMAT.md section 2)', async () => {
+    const file = path.join(dir, 'big-total.wsnp')
+    await writeZip(file, [{ name: 'mimetype', data: WSNP_TYPE }, { name: 'a.bin', data: 'a' }, { name: 'b.bin', data: 'b' }])
+    declareSize(file, 'a.bin', 0x80000000)
+    declareSize(file, 'b.bin', 0x80000000)
+    const result = await openWsnp(file)
+    expect(result.ok ? [] : result.issues.map((i) => i.code)).toEqual(['too-large'])
   })
 })
 
