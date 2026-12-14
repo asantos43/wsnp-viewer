@@ -137,6 +137,29 @@ export const writeRichWsnp = (path: string, options: WsnpOptions = {}) => writeW
 
 export const writeSampleWsnp = (path: string, options: WsnpOptions = {}) => writeWsnp(path, sampleFiles(), options)
 
+// ---------------------------------------------------------------- frames written in the page
+
+const attribute = (html: string): string => html.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+const FRAMED = '<p id="p">static</p><img id="i" src="assets/images/logo.png" alt=""><link rel="stylesheet" href="assets/styles/frame.css"><script src="_wsnp/offline.js"></script>'
+// Says what of the archive reached the document: the picture's width, the style, and (by saying anything) the script.
+const FRAMED_JS = `addEventListener('load', () => {
+  const p = document.getElementById('p');
+  if (p) p.textContent = 'W' + document.getElementById('i').naturalWidth + (getComputedStyle(p).color === 'rgb(255, 0, 0)' ? ' styled' : ' bare');
+});`
+
+/** A page with a frame written with `srcdoc`, as PageKeep saves them, and another inside that one: each takes a picture, a style and a script from the archive. */
+export function srcdocFiles(): FixtureFile[] {
+  const inner = `<!doctype html>${FRAMED}`
+  const outer = `<!doctype html>${FRAMED}<iframe id="inner" width="400" height="160" srcdoc="${attribute(inner)}"></iframe>`
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Frames</title></head><body><iframe id="outer" width="600" height="400" srcdoc="${attribute(outer)}"></iframe></body></html>`
+  return [
+    generated('index.html', 'text/html', html),
+    { path: 'assets/styles/frame.css', type: 'text/css', data: 'p{color:rgb(255,0,0)}' },
+    { path: 'assets/images/logo.png', type: 'image/png', data: makePng(40, 20) },
+    generated('_wsnp/offline.js', 'text/javascript', FRAMED_JS),
+  ]
+}
+
 // ---------------------------------------------------------------- a page that tries to reach the network
 
 /**
