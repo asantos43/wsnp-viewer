@@ -193,6 +193,46 @@ document.documentElement.dataset.attempts = JSON.stringify(attempts);`
   return [generated('index.html', 'text/html', html), generated('_wsnp/offline.js', 'text/javascript', js)]
 }
 
+// ---------------------------------------------------------------- a page that opens WebRTC connections
+
+/** Addresses (`host:port`) the script is told of: a STUN and a TURN server, and a peer that takes UDP and one that takes TCP. */
+export interface WebRtcTargets {
+  stun: string
+  turn: string
+  peerUdp: string
+  peerTcp: string
+}
+
+/**
+ * A page that, with a frame inside it, asks WebRTC for every way it has of reaching another machine. The document that is the top one of its window (the
+ * hidden view of printing) is given `top`, and a framed one (a tab) `framed`, so a test can tell which of them sent what.
+ */
+export function webRtcFiles(top: WebRtcTargets, framed: WebRtcTargets): FixtureFile[] {
+  const page = (body: string) => `<!doctype html><html><head><meta charset="utf-8"><title>Calls</title></head><body><p id="p">waiting</p>${body}<script src="_wsnp/offline.js"></script></body></html>`
+  const js = `(async () => {
+  const to = window.top === window ? ${JSON.stringify(top)} : ${JSON.stringify(framed)};
+  const pc = new RTCPeerConnection({ iceServers: [
+    { urls: 'stun:' + to.stun },
+    { urls: 'turn:' + to.turn + '?transport=tcp', username: 'u', credential: 'p' },
+  ] });
+  pc.createDataChannel('d');
+  await pc.setLocalDescription(await pc.createOffer());
+  // A peer's answer, made here, then its addresses: the other road out.
+  const peer = new RTCPeerConnection();
+  await peer.setRemoteDescription(pc.localDescription);
+  await pc.setRemoteDescription(await peer.createAnswer());
+  const udp = to.peerUdp.split(':'), tcp = to.peerTcp.split(':');
+  await pc.addIceCandidate({ sdpMid: '0', candidate: 'candidate:1 1 udp 2122260223 ' + udp[0] + ' ' + udp[1] + ' typ host' });
+  await pc.addIceCandidate({ sdpMid: '0', candidate: 'candidate:2 1 tcp 1518280447 ' + tcp[0] + ' ' + tcp[1] + ' typ host tcptype passive' });
+  document.getElementById('p').textContent = 'asked';
+})();`
+  return [
+    generated('index.html', 'text/html', page('<iframe id="inner" src="frame.html"></iframe>')),
+    generated('frame.html', 'text/html', page('')),
+    generated('_wsnp/offline.js', 'text/javascript', js),
+  ]
+}
+
 // ---------------------------------------------------------------- a tall page
 
 /** A page of `blocks` blocks 500 px high, each its own colour, with a fixed header on top. */

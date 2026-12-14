@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { app, BrowserWindow, ipcMain, session } from 'electron'
+import { sealContents, sealSession } from './seal.ts'
 import { UI_SCHEME } from './snapshot-view.ts'
 import type { SnapshotHost } from './snapshot-host.ts'
 import { installShortcuts } from './shortcuts.ts'
@@ -7,7 +8,8 @@ import { serveUi, UI_ORIGIN } from './ui-protocol.ts'
 
 export const PARTITION = 'persist:ui'
 const TITLE_BAR_HEIGHT = 30
-const bound = new WeakSet<Electron.Session>()
+/** The sessions that have their handlers, each with the moment it is closed to the network. */
+const bound = new WeakMap<Electron.Session, Promise<void>>()
 const COLOR = /^#[0-9a-f]{6}$/i
 
 /** Dark+ colours, used until the interface tells the window which theme it is in. */
@@ -29,8 +31,10 @@ export function createMainWindow(host: SnapshotHost): BrowserWindow {
   const root = path.join(app.getAppPath(), 'dist')
   const ses = session.fromPartition(PARTITION)
   // The handlers belong to the session, which outlives a window (macOS opens a new one on activate): bind them once.
-  if (!bound.has(ses)) {
-    bound.add(ses)
+  let sealed = bound.get(ses)
+  if (!sealed) {
+    sealed = sealSession(ses)
+    bound.set(ses, sealed)
     ses.protocol.handle(UI_SCHEME, (request) => serveUi(root, request.url))
     host.bindSession(ses)
     handleTitleBarColors()
@@ -60,6 +64,7 @@ export function createMainWindow(host: SnapshotHost): BrowserWindow {
     },
   })
   win.setMenuBarVisibility(false)
+  sealContents(win.webContents)
   // The interface itself is never zoomed (each tab has its own zoom): a level kept from an earlier version is cleared, and Chromium's own zoom is off.
   win.webContents.on('dom-ready', () => {
     win.webContents.setZoomLevel(0)
@@ -68,6 +73,7 @@ export function createMainWindow(host: SnapshotHost): BrowserWindow {
   host.guardNavigation(win)
   installShortcuts(win)
   win.once('ready-to-show', () => win.show())
-  void win.loadURL(`${UI_ORIGIN}/index.html`)
+  // Nothing is shown before the session is closed to the network.
+  void sealed.then(() => (win.isDestroyed() ? undefined : win.loadURL(`${UI_ORIGIN}/index.html`)))
   return win
 }

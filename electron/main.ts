@@ -6,12 +6,14 @@ import { SignerStore } from '../core/signers.ts'
 import { snapshotPaths } from './argv.ts'
 import { installMenu } from './menu.ts'
 import { runPrototype, wantsPrototype } from './prototype-runner.ts'
+import { sealResolver } from './seal.ts'
 import { SnapshotHost } from './snapshot-host.ts'
 import { registerScheme } from './snapshot-view.ts'
 import { createMainWindow } from './window.ts'
 
 // Both the interface (wsnp-ui://) and the snapshots (wsnp://) are custom schemes: registered before the app is ready.
 registerScheme()
+sealResolver()
 
 if (process.argv.includes('--app-version')) {
   // For the packaging smoke test: the version of the application (Electron's own --version says Electron's).

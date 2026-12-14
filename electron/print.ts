@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import crypto from 'node:crypto'
 import { BrowserWindow, session, type WebContents } from 'electron'
 import type { PrintResult } from '../core/api.ts'
+import { sealContents, sealSession } from './seal.ts'
 
 /**
  * Prints a web contents with the system's own print dialog. `WSNP_PRINT_TO` (an environment variable, for the tests only) writes
@@ -33,6 +34,8 @@ export async function usingHtml<T>(html: string, use: (wc: WebContents) => Promi
   ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
   const win = new BrowserWindow({ show: false, webPreferences: { partition, sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false, spellcheck: false } })
   try {
+    sealContents(win.webContents)
+    await sealSession(ses)
     await win.loadURL(`data:text/html;charset=utf-8;base64,${Buffer.from(html).toString('base64')}`)
     return await use(win.webContents)
   } finally {
