@@ -3,6 +3,7 @@ import { Readable } from 'node:stream'
 import { BaseWindow, protocol, session, WebContentsView } from 'electron'
 import { openArchive, type Archive } from '../core/archive/reader.ts'
 import { serveEntry } from '../core/serve.ts'
+import { sealContents, sealSession } from './seal.ts'
 
 export const SCHEME = 'wsnp'
 /** The interface's own scheme (phase 1 spike): the page that holds the snapshots' iframes. */
@@ -63,6 +64,7 @@ export class SnapshotView {
   readonly view: WebContentsView
   manifest: Manifest = {}
   private lastPointer = 0
+  private readonly sealed: Promise<void>
 
   readonly archive: Archive
   private readonly options: SnapshotViewOptions
@@ -78,6 +80,8 @@ export class SnapshotView {
     })
     this.window.contentView.addChildView(this.view)
     this.view.setBounds({ x: 0, y: 0, width: options.width ?? 1280, height: options.height ?? 800 })
+    sealContents(this.view.webContents)
+    this.sealed = sealSession(ses)
     this.guardSession(ses)
     this.guardNavigation()
   }
@@ -107,6 +111,7 @@ export class SnapshotView {
   async load(): Promise<void> {
     const entry = this.options.entry ?? this.manifest.pages?.[0]?.entry ?? 'index.html'
     const wc = this.webContents
+    await this.sealed
     const done = new Promise<void>((resolve) => wc.once('did-stop-loading', () => resolve()))
     await wc.loadURL(`${this.origin}/${entry}`).catch((err: Error) => this.failedLoads.push(err.message))
     await done

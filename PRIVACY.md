@@ -1,6 +1,6 @@
 # Privacy
 
-*Last updated: 2026-09-30. [Português abaixo.](#privacidade)*
+*Last updated: 2026-12-14. [Português abaixo.](#privacidade)*
 
 WSNP Viewer opens web pages that were saved to a file. It is built so that **nothing leaves your computer**.
 
@@ -10,8 +10,8 @@ WSNP Viewer opens web pages that were saved to a file. It is built so that **not
 - No analytics, no telemetry, no advertising, no crash reports sent anywhere.
 - No update check (there is no automatic update yet: you install a new release yourself).
 - **The application makes no network request at all.** Its own window can only load its own files, and a snapshot's page can only load files that are in
-  its own `.wsnp`: everything else it tries (images, scripts, frames, forms, beacons, sockets, navigation) is cancelled before any request is made, and the
-  checks for this are part of the test suite.
+  its own `.wsnp`: everything else it tries (images, scripts, frames, forms, beacons, sockets, navigation) is cancelled before any request is made. WebRTC, which
+  does not go through requests, is closed too, and no server's name is looked up. The checks for this are part of the test suite.
 
 ## The one time the network is used
 
@@ -46,7 +46,7 @@ A change to this policy is made in this file and noted in `CHANGELOG.md`.
 
 # Privacidade
 
-*Última atualização: 2026-09-30.*
+*Última atualização: 2026-12-14.*
 
 O WSNP Viewer abre páginas da web que foram salvas num arquivo. Ele foi feito para que **nada saia do seu computador**.
 
@@ -56,7 +56,7 @@ O WSNP Viewer abre páginas da web que foram salvas num arquivo. Ele foi feito p
 - Sem análise de uso, sem telemetria, sem publicidade, sem relatórios de falha enviados a lugar nenhum.
 - Sem verificação de atualização (ainda não há atualização automática: você instala a nova versão).
 - **O aplicativo não faz nenhuma requisição de rede.** A própria janela só carrega os arquivos dela, e a página de um snapshot só carrega arquivos que estão no próprio `.wsnp`: tudo o mais que ela
-  tenta (imagens, scripts, quadros, formulários, beacons, sockets, navegação) é cancelado antes de qualquer requisição, e as verificações disso fazem parte dos testes.
+  tenta (imagens, scripts, quadros, formulários, beacons, sockets, navegação) é cancelado antes de qualquer requisição. O WebRTC, que não passa por requisições, também é fechado, e nenhum nome de servidor é consultado. As verificações disso fazem parte dos testes.
 
 ## A única vez em que a rede é usada
 
