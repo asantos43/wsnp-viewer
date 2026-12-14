@@ -81,7 +81,11 @@
   },
   "overrides": {
     "node-gyp": "^13.2.0",
-    "tar": "^8.1.8"
+    "tar": "^8.1.8",
+    "js-beautify": {
+      "editorconfig": "^4.0.3",
+      "glob": "^15.0.3"
+    }
   },
   "homepage": "https://github.com/asantos43/wsnp-viewer",
   "repository": {
