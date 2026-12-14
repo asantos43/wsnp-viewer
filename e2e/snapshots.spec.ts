@@ -6,6 +6,7 @@ import { _electron as electron, expect, test, type ElectronApplication, type Pag
 import { networkProbeFiles, PNG_1X1, RICH_PDF, RICH_ZIP, richFiles, writeRichWsnp, writeSampleWsnp, writeWsnp } from '../fixtures/build.ts'
 import { writeApplication, writeManifestEdited, writeManifestSizeEdited, writeNewer, writeNotAZip, writeProtected, writeTampered } from '../fixtures/hostile.ts'
 import { startProbeServer } from '../prototype/harness.ts'
+import { takesMouse } from './frame.ts'
 
 // End-to-end: opening files and working with them in the real app. Files are synthetic and made in a folder of each test.
 const noSandbox = process.env.CI && process.platform === 'linux' ? ['--no-sandbox'] : []
@@ -33,6 +34,12 @@ async function harbor(name = 'harbor.wsnp', title = 'Harbor Times') {
   return file
 }
 const frameOf = (page: Page, title: string) => page.frameLocator(`iframe[title="Snapshot: ${title}"]`)
+/** The frame of a page, once it takes the mouse (`frame.ts`). */
+async function ready(page: Page, title: string) {
+  const frame = frameOf(page, title)
+  await takesMouse(frame)
+  return frame
+}
 const tabs = (page: Page) => page.getByRole('tab')
 const tabNames = (page: Page) => tabs(page).evaluateAll((els) => els.map((e) => e.querySelector('span.truncate')?.textContent ?? ''))
 const activeTab = (page: Page) => page.locator('[role=tab][aria-selected=true]')
@@ -154,7 +161,7 @@ test('a click on a link to a ZIP lists it in a tab, and it can be saved from the
   const page = await launch(await harbor())
   const target = path.join(dir, 'from-link.zip')
   await stubDialogs(target)
-  const frame = frameOf(page, 'Harbor Times')
+  const frame = await ready(page, 'Harbor Times')
   await frame.locator('#zip').click()
   await expect(tabs(page)).toHaveCount(2)
   await expect(activeTab(page)).toContainText('bundle.zip')
@@ -182,7 +189,7 @@ test('a click on a link to a ZIP lists it in a tab, and it can be saved from the
 test('a link to a file with target=_blank or download opens its tab as a plain link does', async () => {
   const page = await launch(await harbor())
   await stubDialogs(path.join(dir, 'unused'))
-  const frame = frameOf(page, 'Harbor Times')
+  const frame = await ready(page, 'Harbor Times')
   for (const id of ['#zipblank', '#zipdl']) {
     await frame.locator(id).click()
     await expect(tabs(page)).toHaveCount(2)
@@ -196,7 +203,7 @@ test('a link to a file with target=_blank or download opens its tab as a plain l
 test('a click on a web link opens the default browser and nothing else; no tab, and the page stays', async () => {
   const page = await launch(await harbor())
   await stubDialogs(path.join(dir, 'unused'))
-  await frameOf(page, 'Harbor Times').locator('#ext').click()
+  await (await ready(page, 'Harbor Times')).locator('#ext').click()
   await expect.poll(external).toEqual(['https://example.com/more'])
   await expect(tabs(page)).toHaveCount(1)
   await expect(frameOf(page, 'Harbor Times').locator('h2')).toHaveText('Item 1')
@@ -388,7 +395,9 @@ test('tabs can be dragged to a new place', async () => {
   const page = await launch(...files)
   // A page keeps its state when its tab moves: moving an iframe in the document would reload it.
   await tabs(page).first().click()
-  await frameOf(page, 'A').getByRole('button', { name: 'Next' }).click()
+  // The page's own script has to be there before its button is pressed.
+  await expect(frameOf(page, 'A').locator('html')).toHaveAttribute('data-offline', 'ready')
+  await (await ready(page, 'A')).getByRole('button', { name: 'Next' }).click()
   await expect(frameOf(page, 'A').locator('h2')).toHaveText('Item 2')
   // The drag itself is the browser's; what is tested is what the tab strip does with the events it gets.
   await page.evaluate(() => {
@@ -443,7 +452,7 @@ test('Open Recent lists the files opened before, by name, and opens one', async 
 
 test('the interface offers nothing more to a snapshot than its own files', async () => {
   const page = await launch(await harbor())
-  const frame = frameOf(page, 'Harbor Times')
+  const frame = await ready(page, 'Harbor Times')
   await expect(frame.locator('html')).toHaveAttribute('data-offline', 'ready')
   // From inside the frame: the interface, its storage and the other files of the profile are out of reach.
   const seen = await frame.locator('html').evaluate(() => ({

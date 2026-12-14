@@ -8,11 +8,14 @@ All notable changes to the WSNP Viewer are written here. The format follows
 
 ### Changed
 
+- On Linux, the end-to-end tests run on a virtual screen (a headless mutter), so their windows no longer open over the desktop (`e2e/hidden-screen.ts`; `WSNP_E2E_SHOW=1` shows them). The tests that click in a snapshot's page right after it opens wait until it takes the mouse (`e2e/frame.ts`): such a click was now and then lost.
+- Electron 45, and the newer versions of the build and test tools (Dependabot). The Node.js types stay at 24, the version Electron carries, and Dependabot no longer offers a new major of them.
 - The validator follows the Internet-Draft of the format (`draft-santos-wsnp-format-00`, in `wsnp-format`): a file whose entries add up to more than 4 294 967 295 bytes uncompressed, or whose `manifest.json` is over 64 MiB, is refused as too large, and every record of `files` needs its `source`. PageKeep and this viewer's conversion already write files that pass. The reference tools in `tests/` were copied again from PageKeep.
 - The macOS workflow (`release-mac.yml`) runs the packaging smoke test of `main` on the tag it builds, so a fix to the test reaches an older release; the test of the `.icns` asks for the pictures electron-builder makes (16 to 512 pixels), not a 1024 one it never makes.
 
 ### Fixed
 
+- markdown-it 15.0.3: a Markdown file made for it could freeze the viewer (GHSA-gfr2-rv44-r23c).
 - The sizes given to icons (`text-[24px]`, `text-[64px]`…) were ignored: the icon font's own 16 px was an unlayered rule, which beats every layer of Tailwind, so the activity bar's icons and the big icon of a file that cannot be shown were 16 px. The font is now imported in the `components` layer. The lists of a Markdown page had no bullets or numbers (the base styles took them away): they have them. A unit test looked at the editor before it had its text.
 - Five end-to-end specs that had gone stale: the language of a file is named in the tab's toolbar and in the status bar (the specs looked for it with a text that matched both), and a Markdown file opens formatted (the specs looked for its source without pressing "Show the Markdown as text"). No change to the application.
 
