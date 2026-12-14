@@ -98,7 +98,8 @@ first performance budgets.
   and the `sandbox allow-scripts` directive; fonts need `Access-Control-Allow-Origin: *` for that reason. (Phase 0 used one
   `WebContentsView` per snapshot; that design stays for the hidden view of export and printing.)
 - **No network.** The policy, plus cancelling in `session.webRequest.onBeforeRequest` everything that is not the interface, `data:`,
-  `blob:` or a `wsnp://<id>/` asked for by the interface (to load the iframe) or by that same snapshot's own frame, plus denying every
+  `blob:` or a `wsnp://<id>/` asked for by the interface (to load the iframe) or by that same snapshot's own frame (a `srcdoc` frame
+  counts as the document that holds it), plus denying every
   permission. Links to the web open in the system browser, only when
   clicked (`will-navigate`, `setWindowOpenHandler`, `shell.openExternal`).
 - **The snapshot host** (`electron/snapshot-host.ts`, `core/snapshots.ts`). One `SnapshotRegistry` holds the open snapshots (archive, manifest, media types) under unguessable ids; the host serves `wsnp://<id>/…` from the interface's session, cancels every request that is not the interface's own or a snapshot's request for itself, and offers the interface a small API over IPC (`core/api.ts`, exposed by `electron/preload.ts`): open, close, read a file, Save As, verify, open a link, copy, reveal, recent files. Only the window's top frame may call it; a snapshot's frame has no preload and is refused anyway. The interface gets plain data (`SnapshotInfo`), never an archive.

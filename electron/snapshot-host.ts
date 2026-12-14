@@ -71,9 +71,12 @@ export class SnapshotHost {
       const wanted = /^wsnp:\/\/([^/]+)\//.exec(details.url)?.[1]
       if (wanted && this.registry.has(wanted)) {
         // For a frame's own navigation the requesting frame is the new frame (no address yet): its parent asked.
-        const asking = (details.resourceType === 'subFrame' ? details.frame?.parent?.url : details.frame?.url) ?? ''
-        const fromInterface = details.resourceType === 'subFrame' && asking.startsWith(`${UI_ORIGIN}/`)
-        const fromItself = asking.startsWith(`${SCHEME}://${wanted}/`)
+        const asking = details.resourceType === 'subFrame' ? details.frame?.parent : details.frame
+        const fromInterface = details.resourceType === 'subFrame' && (asking?.url ?? '').startsWith(`${UI_ORIGIN}/`)
+        // A frame written in the page (`srcdoc`) has no address of its own: it asks as the document that holds it.
+        let holder = asking
+        while (holder?.url.startsWith('about:srcdoc')) holder = holder.parent
+        const fromItself = (holder?.url ?? '').startsWith(`${SCHEME}://${wanted}/`)
         if (fromInterface || fromItself) return callback({})
       }
       this.blocked.push(`${details.resourceType} ${details.url}`)
