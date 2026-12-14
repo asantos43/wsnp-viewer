@@ -260,6 +260,18 @@ export function printPageFiles(paragraphs: number): FixtureFile[] {
   return [generated('index.html', 'text/html', html)]
 }
 
+// ---------------------------------------------------------------- a page to go places from
+
+/** A page with another to link to, an anchor of its own and a frame: for what a snapshot's frame may navigate to. */
+export function navigationFiles(): FixtureFile[] {
+  const page = (title: string, body: string) => `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title></head><body><h1>${title}</h1>${body}</body></html>`
+  return [
+    generated('index.html', 'text/html', page('First', '<a id="next" href="second.html">Next page</a> <a id="down" href="#end">Down</a> <iframe id="inner" src="frame.html"></iframe><p id="end" style="margin-top:3000px">The end</p>')),
+    generated('second.html', 'text/html', page('Second', '')),
+    generated('frame.html', 'text/html', page('Framed', '')),
+  ]
+}
+
 // ---------------------------------------------------------------- a big file
 
 const BIG_CHUNK = 1 << 20

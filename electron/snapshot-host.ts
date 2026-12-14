@@ -67,7 +67,9 @@ export class SnapshotHost {
       return new Response(body, { status: res.status, headers: res.headers })
     })
     ses.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, (details, callback) => {
-      if (details.url.startsWith(`${UI_ORIGIN}/`) || /^(data|blob|devtools):/.test(details.url)) return callback({})
+      // The interface is the window itself, never a frame in it: a frame that asks for it gets nothing.
+      const ofInterface = details.url.startsWith(`${UI_ORIGIN}/`) && details.resourceType !== 'subFrame'
+      if (ofInterface || /^(data|blob|devtools):/.test(details.url)) return callback({})
       const wanted = /^wsnp:\/\/([^/]+)\//.exec(details.url)?.[1]
       if (wanted && this.registry.has(wanted)) {
         // For a frame's own navigation the requesting frame is the new frame (no address yet): its parent asked.
@@ -95,7 +97,8 @@ export class SnapshotHost {
     const wc = win.webContents
     const clicked = (frame: WebFrameMain | null | undefined): Promise<boolean> => (frame ? frame.executeJavaScript('navigator.userActivation.isActive').then(Boolean, () => false) : Promise.resolve(false))
     const handle = (url: string, event: Electron.Event | undefined, frame: WebFrameMain | null | undefined, isMainFrame: boolean) => {
-      if (url.startsWith(`${UI_ORIGIN}/`)) return
+      // (Only the window itself may go to the interface: a frame that asks for it is like any other stray navigation.)
+      if (isMainFrame && url.startsWith(`${UI_ORIGIN}/`)) return
       if (url.startsWith(`${SCHEME}://`)) return this.handleFileLink(win, url, event, frame, clicked)
       event?.preventDefault()
       void (!isMainFrame && WEB_LINK.test(url) ? clicked(frame) : Promise.resolve(false)).then((yes) => {
