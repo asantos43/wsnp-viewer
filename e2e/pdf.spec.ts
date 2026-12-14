@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { _electron as electron, expect, test, type ElectronApplication, type Frame, type Page } from '@playwright/test'
 import { writeViewerWsnp } from '../fixtures/build.ts'
+import { takesMouse } from './frame.ts'
 
 // End-to-end: Save as PDF for the page, an HTML file, a text and a picture; and the menus of a right click in the page and in a text.
 const noSandbox = process.env.CI && process.platform === 'linux' ? ['--no-sandbox'] : []
@@ -24,6 +25,7 @@ async function launch(env: Record<string, string> = {}): Promise<Page> {
   await page.getByRole('tab').first().waitFor()
   // The page has to be there before anything is asked of it (a right click in a frame that is still loading is nobody's).
   await page.frameLocator('iframe').locator('#end').waitFor()
+  await takesMouse(page.frameLocator('iframe'))
   return page
 }
 async function openFile(page: Page, folder: string[], name: string) {

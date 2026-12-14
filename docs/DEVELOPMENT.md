@@ -35,7 +35,7 @@ tests/        a reference for the WSNP format only; not run
 | `npm run build` | `build:ui` (the interface, Vite, into `dist/`) and `build:electron` (the main process and the preload, into `dist-electron/`) |
 | `npm run prototype` | Builds and runs every phase 0 experiment |
 | `npm test` | Unit and component tests (vitest): `core/`, `electron/`, `export/`, `prototype/`, `src/` |
-| `npm run test:e2e` | Builds, then runs the Playwright tests against the real Electron app (each launch has its own `--user-data-dir`) |
+| `npm run test:e2e` | Builds, then runs the Playwright tests against the real Electron app (each launch has its own `--user-data-dir`). On Linux with mutter (GNOME), the windows open on a virtual screen and do not appear on the desktop; `WSNP_E2E_SHOW=1 npm run test:e2e` shows them |
 | `npm run notices` / `npm run notices:check` | Writes `THIRD-PARTY-NOTICES.md` (the licences of the libraries bundled into the application, with their texts, and what Electron ships) / fails when it is out of date; CI runs the check. Run `npm run notices` after changing a dependency that the application imports (the list is `ROOTS` in `scripts/third-party-notices.mjs`). The installers carry the file and the About window shows it |
 | `npm run lint` | oxlint |
 | `npm run typecheck` | `tsc` with no output |
