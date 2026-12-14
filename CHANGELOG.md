@@ -10,7 +10,7 @@ All notable changes to the WSNP Viewer are written here. The format follows
 
 - Build and test tools updated for `npm audit` findings (development dependencies only): cross-spawn, happy-dom, source-map-js, undici, vite and ws, and tar 8 for its high-severity advisories (`overrides` in `package.json`, with node-gyp 13, the first release made for tar 8). Building a native module now asks for Node.js 22.22.2 or 24.15.0 or newer.
 - js-beautify's own dependencies, editorconfig 4 and glob 15 (`overrides` in `package.json`), past `npm audit` findings no compatible update reaches. Neither ships in the application.
-- A snapshot's frame can no longer leave its page for the interface's own address, a `data:` address or a `blob:`: the page stays on screen.
+- Hardening: the session and the navigation guard now refuse the interface to any frame, on top of the page policies that already block it.
 
 ### Changed
 

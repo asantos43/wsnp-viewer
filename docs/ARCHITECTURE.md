@@ -311,8 +311,6 @@ What the spike found that the design has to respect:
   that the interface's own policy blocks: the iframe turns into an error page and `will-frame-navigate` never fires. With the wider
   `frame-src`, `will-frame-navigate` fires, the navigation is cancelled and the page stays; `onBeforeRequest` would still cancel it if
   it slipped through. The interface has no frame of its own to protect, and only its code adds iframes.
-  The same holds for `wsnp-ui:`, `data:` and `blob:`, which `frame-src` allows too, only so that the guard sees a frame that asks for one and keeps
-  its page; the session refuses a frame the interface's own address.
 - **Recognise the user's click with `navigator.userActivation.isActive` of the frame**, asked when `will-frame-navigate` fires (cancel first, ask
   after). The `input-event` approach of phase 0 does not work: it does not reliably fire for a click inside an out-of-process iframe.
   The activation lasts a few seconds, as the 1.5 s window did.

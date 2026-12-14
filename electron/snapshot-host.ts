@@ -86,8 +86,7 @@ export class SnapshotHost {
   }
 
   /**
-   * Links. The window never leaves the interface, and a snapshot's frame never leaves its snapshot (nor for the interface's
-   * own pages, a `data:` address or a `blob:`): a click on a web link
+   * Links. The window never leaves the interface, and a snapshot's frame never leaves its snapshot: a click on a web link
    * goes to the default browser, anything else the page does on its own is dropped. The click is recognised by the frame's
    * transient user activation (the `input-event` of a click inside an out-of-process frame does not reach the window).
    */
@@ -95,6 +94,7 @@ export class SnapshotHost {
     const wc = win.webContents
     const clicked = (frame: WebFrameMain | null | undefined): Promise<boolean> => (frame ? frame.executeJavaScript('navigator.userActivation.isActive').then(Boolean, () => false) : Promise.resolve(false))
     const handle = (url: string, event: Electron.Event | undefined, frame: WebFrameMain | null | undefined, isMainFrame: boolean) => {
+      // (Only the window itself may go to the interface: a frame that asks for it is like any other stray navigation.)
       if (isMainFrame && url.startsWith(`${UI_ORIGIN}/`)) return
       if (url.startsWith(`${SCHEME}://`)) return this.handleFileLink(win, url, event, frame, clicked)
       event?.preventDefault()

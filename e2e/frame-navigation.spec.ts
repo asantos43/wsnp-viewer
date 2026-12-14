@@ -4,7 +4,7 @@ import path from 'node:path'
 import { _electron as electron, expect, test, type ElectronApplication, type FrameLocator, type Page } from '@playwright/test'
 import { navigationFiles, writeWsnp } from '../fixtures/build.ts'
 
-// End-to-end: a snapshot's frame goes to the files of its snapshot and nowhere else (a click on a web link opens the browser: snapshots.spec.ts).
+// End-to-end: the interface, a `data:` document and a `blob:` one never load in a snapshot's frame, and the snapshot's own files still do.
 const noSandbox = process.env.CI && process.platform === 'linux' ? ['--no-sandbox'] : []
 let dir: string
 let app: ElectronApplication | undefined
@@ -26,11 +26,12 @@ async function open(): Promise<{ page: Page; frame: FrameLocator }> {
   return { page, frame }
 }
 
-/** The ways a page has of taking its own frame somewhere without a click. Run inside the frame: `[way, url]`. */
-const ways = ['a script', 'a link the script follows', 'a meta refresh']
+/** The ways a page has of loading something without a click, in its own frame or in one it adds. Run inside the frame: `[way, url]`. */
+const ways = ['a script', 'a link the script follows', 'a meta refresh', 'a frame the page adds']
 function go(_: Element, [way, url]: string[]): void {
   if (way === 'a script') location.assign(url)
   else if (way === 'a meta refresh') document.head.append(Object.assign(document.createElement('meta'), { httpEquiv: 'refresh', content: `0;url=${url}` }))
+  else if (way === 'a frame the page adds') document.body.append(Object.assign(document.createElement('iframe'), { src: url }))
   else {
     const a = Object.assign(document.createElement('a'), { href: url })
     document.body.append(a)
@@ -39,18 +40,35 @@ function go(_: Element, [way, url]: string[]): void {
 }
 const places = ['wsnp-ui://host/index.html', 'data:text/html,<h1>Elsewhere</h1>', 'blob:']
 
+/** The frames of the window, at any depth, that hold the interface or a `data:` or `blob:` document. */
+async function strays(page: Page): Promise<string[]> {
+  const found = await Promise.all(
+    page
+      .frames()
+      .filter((f) => f !== page.mainFrame())
+      .map((f) => f.evaluate(() => (/^(wsnp-ui|data|blob):/.test(location.protocol) || document.querySelector('[aria-label="Activity Bar"]') ? location.href : ''))),
+  )
+  return found.filter(Boolean)
+}
+
 for (const way of ways) {
-  test(`${way} cannot take the frame to the interface, a data: address or a blob:`, async () => {
+  test(`${way} loads neither the interface nor a data: or blob: document`, async () => {
     const { page, frame } = await open()
-    const body = frame.locator('body')
-    for (const place of places) {
-      await body.evaluate(() => void Object.assign(window, { stayed: true }))
-      // (A `blob:` address has to be made by the page it is opened from.)
-      const url = place === 'blob:' ? await body.evaluate(() => URL.createObjectURL(new Blob(['<h1>Elsewhere</h1>'], { type: 'text/html' }))) : place
-      await body.evaluate(go, [way, url])
-      // (A navigation that was let through has left by now.)
-      await page.waitForTimeout(700)
-      expect(await body.evaluate(() => [location.protocol, document.querySelector('h1')?.textContent, (window as unknown as { stayed?: boolean }).stayed]), place).toEqual(['wsnp:', 'First', true])
+    const snapshot = page.locator('iframe[title="Snapshot: Places"]')
+    // In the snapshot's own frame and in one inside it.
+    for (const from of [frame, frame.frameLocator('#inner')]) {
+      for (const place of places) {
+        const body = from.locator('body')
+        // (A `blob:` address has to be made by the page it is opened from.)
+        const url = place === 'blob:' ? await body.evaluate(() => URL.createObjectURL(new Blob(['<h1>Elsewhere</h1>'], { type: 'text/html' }))) : place
+        await body.evaluate(go, [way, url])
+        // (A document that was let in has loaded by now.)
+        await page.waitForTimeout(700)
+        expect(await strays(page), place).toEqual([])
+        // The page may have been left for an error page: the interface loads the snapshot again.
+        await snapshot.evaluate((el: HTMLIFrameElement) => void (el.src = `${el.src}`))
+        await expect(frame.frameLocator('#inner').locator('h1')).toHaveText('Framed')
+      }
     }
   })
 }
