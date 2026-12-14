@@ -53,7 +53,7 @@ primeira entrada, mesmo sem a extensão). Não há AppImage.
 
 ## Compilar a partir do código
 
-Você precisa do Node.js 22 ou mais novo.
+Você precisa do Node.js 22.22.2 ou mais novo (na linha 24, 24.15.0 ou mais novo).
 
 ```sh
 npm ci

@@ -6,6 +6,10 @@ All notable changes to the WSNP Viewer are written here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Build and test tools updated for `npm audit` findings (development dependencies only): cross-spawn, happy-dom, source-map-js, undici, vite and ws, and tar 8 for its high-severity advisories (`overrides` in `package.json`, with node-gyp 13, the first release made for tar 8). Building a native module now asks for Node.js 22.22.2 or 24.15.0 or newer.
+
 ### Changed
 
 - On Linux, the end-to-end tests run on a virtual screen (a headless mutter), so their windows no longer open over the desktop (`e2e/hidden-screen.ts`; `WSNP_E2E_SHOW=1` shows them). The tests that click in a snapshot's page right after it opens wait until it takes the mouse (`e2e/frame.ts`): such a click was now and then lost.

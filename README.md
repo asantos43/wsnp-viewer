@@ -53,7 +53,7 @@ even without the extension). There is no AppImage.
 
 ## Build from source
 
-You need Node.js 22 or newer.
+You need Node.js 22.22.2 or newer (on the 24 line, 24.15.0 or newer).
 
 ```sh
 npm ci
