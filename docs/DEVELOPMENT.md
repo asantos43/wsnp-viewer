@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Node.js 22 or newer and npm.
+- Node.js 22.22.2 or newer (on the 24 line, 24.15.0 or newer) and npm.
 - On Linux, to run the Electron app in a container or on a server, a virtual display (`xvfb-run`) and the
   `--no-sandbox` argument (Chromium's sandbox helper cannot be set up there). A normal desktop needs neither.
 - To build the release files: Docker (`node scripts/release-local.mjs`, `docs/RELEASING.md`): nothing else is installed. `npm run package:*` on the host itself needs `rpm` (for `.rpm`) and, on Fedora, `libxcrypt-compat` (a library the
