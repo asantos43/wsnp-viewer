@@ -8,9 +8,10 @@ export const UI_ORIGIN = `${UI_SCHEME}://host`
 /**
  * The interface's own policy. Snapshots are embedded as frames, and a click on a web link inside one is a navigation of
  * that frame, so `frame-src` has to allow web addresses: if it did not, the frame would turn into an error page and
- * `will-frame-navigate` would never fire (docs/ARCHITECTURE.md, "Phase 1 spike results").
+ * `will-frame-navigate` would never fire (docs/ARCHITECTURE.md, "Phase 1 spike results"). For the same reason it allows the interface's own scheme, `data:`
+ * and `blob:`: not to show them (the interface has no such frame), but so that a snapshot's frame that asks for one is seen, and cancelled, with its page kept.
  */
-export const UI_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' blob: data:; connect-src 'self'; frame-src wsnp: https: http:"
+export const UI_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' blob: data:; connect-src 'self'; frame-src wsnp: https: http: data: blob: wsnp-ui:"
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
