@@ -494,10 +494,6 @@ export class SnapshotHost {
     handle('wsnp:close', async (_win, id: unknown) => {
       if (typeof id === 'string') await this.closeSnapshot(id)
     })
-    handle('wsnp:upgrade-check', async (_win, id: unknown) => {
-      const snapshot = typeof id === 'string' ? this.registry.get(id) : undefined
-      return snapshot && !snapshot.converted && this.upgrades ? this.upgrades.check(snapshot.path) : null
-    })
     handle('wsnp:upgrade-plan', (win, target: unknown) => this.planUpgrade(win, target))
     handle('wsnp:upgrade-run', (_win, token: unknown, choice: unknown) => this.runUpgrade(token, choice))
     handle('wsnp:read-file', async (_win, id: unknown, name: unknown): Promise<ReadResult> => {

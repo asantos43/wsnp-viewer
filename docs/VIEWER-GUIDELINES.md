@@ -102,7 +102,8 @@ and the integrity result (every file's SHA-256 checked: "intact" or which files 
 
 ## Upgrading a snapshot
 
-- **Upgrade…** (File menu; a bar over the page when the snapshot's offline scripts are older than the viewer's), **Upgrade Files…** and **Upgrade Folder…**, with a line per file and what happened to it.
+- What an upgrade is for: a signed copy of the file in the newest layout, with the offline scripts the viewer carries, for use elsewhere (the viewer runs no script of a file, so nothing changes on its own screen), and the right-to-left and click-sides options of an image reader. Nothing offers it unasked: no bar over the page.
+- **Upgrade…** (File menu), **Upgrade Files…** and **Upgrade Folder…**, with a line per file and what happened to it.
 - Only the offline scripts change, and the two options of an image reader when the user ticks or unticks them. The captured page and files are never rewritten.
 - A file that does not verify is refused: an altered file never gets a new signature. An unsigned file, or one signed by a key that is not trusted, needs the user to confirm that the new signature attests only the upgrade.
 - The old file goes to the system trash, and only after the new one is written and checked. Nothing is deleted for good.

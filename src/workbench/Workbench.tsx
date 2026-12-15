@@ -246,21 +246,7 @@ export function Workbench() {
     [api, notify, t],
   )
 
-  // ---- upgrading snapshots: which are out of date, the dialog, and showing the new file where the old one was
-  const [outdated, setOutdated] = useState<Record<string, true>>({})
-  const looked = useRef(new Set<string>())
-  useEffect(() => {
-    for (const { id, converted } of Object.values(ws.snapshots)) {
-      if (converted || looked.current.has(id)) continue
-      looked.current.add(id)
-      // Failing to look is not worth a message: "Upgrade…" says what is wrong with the file when asked.
-      void api?.upgrade.check(id).then(
-        (found) => found && found.status !== 'refused' && found.outdated && setOutdated((all) => ({ ...all, [id]: true })),
-        () => {},
-      )
-    }
-  }, [ws.snapshots, api])
-
+  // ---- upgrading snapshots: the dialog, and showing the new file where the old one was
   const [upgrade, setUpgrade] = useState<{ request: number; listing: UpgradeListing | null } | null>(null)
   const upgradeRequest = useRef(0)
   const upgradeOpen = useRef(false)
@@ -602,7 +588,7 @@ export function Workbench() {
               <SideBar ws={ws} dispatch={dispatch} actions={sideBarActions} signers={signers} />
             </Allotment.Pane>
             <Allotment.Pane minSize={200}>
-              <EditorGroup zooms={zooms} outdated={outdated} onUpgrade={(id) => startUpgrade({ snapshot: id })} onSaveConverted={(id) => void saveConverted(id)} onNotify={notify} onViewEntry={(snapshotId, zipPath, entry) => dispatch({ type: 'open-file', snapshotId, path: innerPath(zipPath, entry.name), keep: true, size: entry.size })} find={find} onCloseFind={() => setFind((f) => ({ ...f, open: false }))} ws={ws} dispatch={dispatch} onSaveFile={saveFile} onReveal={(id) => void api?.reveal(id)} onCopy={copy} onOpenExternal={openExternal} signers={signers} onTrust={trustSigner} onForget={forgetSigner} theme={setting} setTheme={setSetting} />
+              <EditorGroup zooms={zooms} onSaveConverted={(id) => void saveConverted(id)} onNotify={notify} onViewEntry={(snapshotId, zipPath, entry) => dispatch({ type: 'open-file', snapshotId, path: innerPath(zipPath, entry.name), keep: true, size: entry.size })} find={find} onCloseFind={() => setFind((f) => ({ ...f, open: false }))} ws={ws} dispatch={dispatch} onSaveFile={saveFile} onReveal={(id) => void api?.reveal(id)} onCopy={copy} onOpenExternal={openExternal} signers={signers} onTrust={trustSigner} onForget={forgetSigner} theme={setting} setTheme={setSetting} />
             </Allotment.Pane>
           </Allotment>
         </div>

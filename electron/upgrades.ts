@@ -5,8 +5,7 @@ import { app, shell } from 'electron'
 import { loadOfflineLibrary, type OfflineLibrary } from '../core/upgrade/library.ts'
 import { UpgradeSession, type SessionContext } from '../core/upgrade/session.ts'
 import { SigningKey } from '../core/upgrade/signing-key.ts'
-import type { UpgradeChoice, UpgradeInspection, UpgradeListing, UpgradeOutcome } from '../core/upgrade/types.ts'
-import { inspectUpgrade } from '../core/upgrade/upgrade.ts'
+import type { UpgradeChoice, UpgradeListing, UpgradeOutcome } from '../core/upgrade/types.ts'
 import { systemVault } from './key-vault.ts'
 
 export class Upgrades {
@@ -40,14 +39,6 @@ export class Upgrades {
       trash: (file) => shell.trashItem(file),
       release: this.release,
     }
-  }
-
-  /** What one file is (for the bar above an open snapshot). Asks nothing of the system's keyring. */
-  async check(file: string): Promise<UpgradeInspection> {
-    const inspection = await inspectUpgrade(file, this.context())
-    if (inspection.status === 'refused') return inspection
-    const { manifest: _, ...shown } = inspection
-    return shown
   }
 
   plan(paths: string[], truncated = false): Promise<UpgradeListing> {

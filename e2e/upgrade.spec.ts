@@ -104,13 +104,19 @@ async function command(page: Page, name: string) {
   await page.getByRole('combobox', { name: 'Go to File' }).fill(`>${name}`)
   await page.keyboard.press('Enter')
 }
+/** File ▸ Upgrade… for the snapshot on screen. (Nothing over the page offers it: a click in the page leaves the keys with the page, so the tab is clicked first.) */
+async function openUpgrade(page: Page) {
+  await expect(page.getByRole('region', { name: 'Upgrade' })).toHaveCount(0)
+  await page.getByRole('tab').first().click()
+  await command(page, 'Upgrade…')
+}
 async function upgrade(page: Page, consent: boolean) {
   if (consent) await dialogOf(page).getByRole('checkbox', { name: /do not trust/ }).check()
   await dialogOf(page).getByRole('button', { name: 'Upgrade', exact: true }).click()
 }
 const close = (page: Page) => dialogOf(page).getByRole('button', { name: 'Close' }).click()
 
-test('an outdated snapshot says so; upgrading it gives it working scripts, this viewer’s signature and keeps the capture’s', async () => {
+test('an outdated snapshot is upgraded from the menu, with no bar over the page: it gets working scripts, this viewer’s signature and keeps the capture’s', async () => {
   const file = await captured('linked', { signed: true })
   const before = sha(file)
   const was = await read(file)
@@ -118,7 +124,7 @@ test('an outdated snapshot says so; upgrading it gives it working scripts, this 
   const frame = frameOf(page, 'linked')
   await frame.locator('#next').click()
   await expect(picture(frame)).toHaveAttribute('src', /page1\.png/)
-  await page.getByRole('region', { name: 'Upgrade' }).getByRole('button', { name: 'Upgrade…' }).click()
+  await openUpgrade(page)
   await expect(rowOf(page, 'linked.wsnp')).toContainText('Newer scripts are available.')
   // Signed by a key the user has not said to trust: nothing happens without saying so.
   await expect(dialogOf(page).getByRole('button', { name: 'Upgrade', exact: true })).toBeDisabled()
@@ -126,7 +132,6 @@ test('an outdated snapshot says so; upgrading it gives it working scripts, this 
   await expect(rowOf(page, 'linked.wsnp')).toContainText('Upgraded and signed')
   await close(page)
 
-  await expect(page.getByRole('region', { name: 'Upgrade' })).toHaveCount(0)
   await expect(page.getByRole('tab')).toHaveCount(1)
   await frame.locator('#next').click()
   await expect(picture(frame)).toHaveAttribute('src', /page2\.png/)
@@ -242,11 +247,8 @@ test('the reader options are written when ticked and removed when unticked; the 
   await picture(frame).press('ArrowLeft')
   await expect(picture(frame)).toHaveAttribute('src', /page2\.png/)
 
-  // Up to date now: no bar, and from the menu only the options are left to change.
-  await expect(page.getByRole('region', { name: 'Upgrade' })).toHaveCount(0)
-  // The keys go to the viewer again (they were the page's).
-  await page.getByRole('tab').first().click()
-  await command(page, 'Upgrade…')
+  // Up to date now: only the options are left to change.
+  await openUpgrade(page)
   await expect(rowOf(page, 'linked.wsnp')).toContainText('Already up to date.')
   await expect(dialogOf(page).getByRole('button', { name: 'Upgrade', exact: true })).toBeDisabled()
   await rowOf(page, 'linked.wsnp').getByRole('checkbox', { name: 'Clicking the right half goes back' }).uncheck()
@@ -265,7 +267,7 @@ test('when the old file cannot be moved to the trash, it stays as it is and noth
   const file = await captured('linked')
   const before = sha(file)
   const page = await launch([file], 'fails')
-  await page.getByRole('region', { name: 'Upgrade' }).getByRole('button', { name: 'Upgrade…' }).click()
+  await openUpgrade(page)
   await upgrade(page, true)
   await expect(rowOf(page, 'linked.wsnp')).toContainText('could not be moved to the system trash')
   await close(page)
@@ -286,7 +288,7 @@ test('the old file goes to the system trash', async () => {
   const file = await captured('linked')
   const before = sha(file)
   const page = await launch([file], null, { XDG_DATA_HOME: data })
-  await page.getByRole('region', { name: 'Upgrade' }).getByRole('button', { name: 'Upgrade…' }).click()
+  await openUpgrade(page)
   await upgrade(page, true)
   await expect(rowOf(page, 'linked.wsnp')).toContainText('Upgraded and signed')
   expect(sha(path.join(data, 'Trash', 'files', 'linked.wsnp'))).toBe(before)

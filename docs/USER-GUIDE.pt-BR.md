@@ -157,9 +157,10 @@ O desenho está em [`MANIFEST-SIGNING.md`](https://github.com/asantos43/wsnp-for
 ## Atualizando um snapshot
 
 Um `.wsnp` leva os scripts que fazem os carrosséis, abas e leitores de imagens dele funcionarem sem internet. Quando o PageKeep corrige ou melhora um deles, os arquivos que você já salvou continuam com o
-antigo. **Atualizar** troca esses scripts pelos que esta versão do visualizador traz.
+antigo. **Atualizar** faz uma cópia assinada do arquivo no layout mais novo, com os scripts que esta versão do visualizador traz, para usar fora dele (aberta em um navegador, por exemplo).
+Este visualizador não executa os scripts de um arquivo: a página aparece igual aqui antes e depois. O que muda aqui são as duas opções de um leitor de imagens, abaixo.
 
-- Quando o snapshot na tela tem scripts mais antigos, uma barra sobre a página diz isso; escolha **Atualizar…** nela. **Arquivo › Atualizar…** faz o mesmo com o snapshot na tela, também quando ele está em dia (para mudar as opções de um leitor de imagens).
+- **Arquivo › Atualizar…** atualiza o snapshot na tela, também quando ele está em dia (para mudar as opções de um leitor de imagens). Nada sobre a página oferece isso sozinho: um script mais antigo não muda nada do que você vê aqui.
 - **Arquivo › Atualizar arquivos…** e **Arquivo › Atualizar pasta…** atualizam vários de uma vez: os `.wsnp` da própria pasta (não os de pastas dentro dela, e até 1000). Cada arquivo tem sua linha, com o que aconteceu; um que não pode ser atualizado não impede os outros.
 
 Antes de gravar qualquer coisa, você vê o que seria feito:

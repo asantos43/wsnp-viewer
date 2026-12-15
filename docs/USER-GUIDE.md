@@ -156,9 +156,9 @@ The design is in [`MANIFEST-SIGNING.md`](https://github.com/asantos43/wsnp-forma
 ## Upgrading a snapshot
 
 A `.wsnp` carries the scripts that make its carousels, tabs and image readers work offline. When PageKeep fixes or improves one of them, the files you already saved keep the old
-one. An **upgrade** replaces those scripts with the ones this version of the viewer carries.
+one. An **upgrade** makes a signed copy of the file in the newest layout, with the scripts this version of the viewer carries, for use elsewhere.
 
-- When a snapshot on screen has older scripts, a bar over the page says so; choose **Upgrade…** there. **File › Upgrade…** does the same for the snapshot on screen, also when it is up to date (to change the options of an image reader).
+- **File › Upgrade…** upgrades the snapshot on screen, also when it is up to date (to change the options of an image reader). Nothing over the page offers it by itself: an older script changes nothing you see here.
 - **File › Upgrade Files…** and **File › Upgrade Folder…** upgrade several at once: a folder's own `.wsnp` files (not those of folders inside it, and up to 1000). Each file has its line, with what happened to it; one that cannot be upgraded does not stop the others.
 
 Before anything is written, you see what would be done:

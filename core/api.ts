@@ -1,7 +1,7 @@
 import type { ExtractResult } from './extract.ts'
 import type { SnapshotInfo } from './snapshots.ts'
 import type { ZipEntryInfo } from './zip.ts'
-import type { UpgradeChoice, UpgradeInspection, UpgradeListing, UpgradeOutcome } from './upgrade/types.ts'
+import type { UpgradeChoice, UpgradeListing, UpgradeOutcome } from './upgrade/types.ts'
 import type { IntegrityReport, Issue } from './validate/index.ts'
 
 /** What the main process offers the interface (through the preload). Plain data only: nothing here can read an archive. */
@@ -121,8 +121,6 @@ export interface WsnpApi {
    * goes to the system trash. The interface never names a path and never gets the key.
    */
   upgrade: {
-    /** What an open snapshot is; null when there is none, or it was converted from a ZIP. */
-    check(id: string): Promise<UpgradeInspection | null>
     /** Looks at the files to upgrade; null when the file dialog was cancelled. */
     plan(target: UpgradeTarget): Promise<UpgradeListing | null>
     /** Upgrades one file of the last `plan`. */
