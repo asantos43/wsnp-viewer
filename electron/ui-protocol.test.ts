@@ -45,7 +45,7 @@ describe('the interface protocol', () => {
     expect(UI_CSP).toContain("script-src 'self' 'wasm-unsafe-eval'")
     expect(UI_CSP).toContain("worker-src 'self'")
     expect(UI_CSP).toContain("default-src 'none'")
-    expect(UI_CSP).toContain('frame-src wsnp: https: http:')
+    expect(UI_CSP).toContain('frame-src wsnp: https: http: mailto:')
     // WebAssembly may be compiled (pdf.js's decoders), but no code is ever built from a string.
     expect(UI_CSP).not.toMatch(/'unsafe-eval'/)
   })
