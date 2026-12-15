@@ -24,8 +24,7 @@ Antes de existir o `.wsnp`, o PageKeep salvava uma página como um ZIP simples. 
 - **Salvar como .wsnp…** (o botão, ou **Arquivo ▸ Salvar como .wsnp…**) grava o arquivo convertido onde você escolher, depois que ele passa pelas mesmas verificações de qualquer `.wsnp`. O ZIP nunca é alterado.
 - Um ZIP que não é do PageKeep, ou cujo `snapshot.json` não pode ser usado, é recusado em palavras.
 
-Um arquivo que não pode ser aberto diz por quê, em palavras: por exemplo "feito por uma versão mais nova do formato", "protegido por senha, e esta versão ainda não
-abre arquivos protegidos" ou "é um arquivo .wsnpx (uma cópia preenchida ou um aplicativo), que este visualizador ainda não abre". Um erro fica na tela até você dispensá-lo; uma informação some sozinha.
+Um arquivo que não pode ser aberto diz por quê, em palavras: por exemplo "feito por uma versão mais nova do formato", "feito com uma proteção que esta versão não conhece" ou "é um arquivo .wsnpx (uma cópia preenchida ou um aplicativo), que este visualizador ainda não abre". Um erro fica na tela até você dispensá-lo; uma informação some sozinha.
 
 ## O que funciona dentro de uma página
 
@@ -137,6 +136,26 @@ Um ZIP guardado num snapshot abre como uma **lista dos seus arquivos**: nome, ta
 - Um **clique direito** na página de um snapshot abre um menu com **Selecionar Tudo**, **Copiar**, **Imprimir…** e **Salvar como PDF…**; num arquivo de texto, com **Selecionar Tudo** e **Copiar**.
 - **Abrir Arquivo** também é um ícone da barra de atividades, acima da impressora.
 
+## Arquivos protegidos por senha
+
+Um arquivo feito com senha (`FORMAT.md` seção 9) abre como qualquer outro, por **Abrir Arquivo…**, duplo clique, linha de comando ou arrastando. Primeiro o visualizador mostra só que ele é
+protegido, o nome do arquivo e uma caixa para a senha: nada da página é lido antes dela. **Enter** (ou **Abrir**) tenta a senha, **Esc** (ou **Cancelar**) desiste, e a caixa pode
+mostrar o que você digitou. Uma senha errada diz que está errada e deixa tentar de novo; um arquivo danificado diz isso. Enquanto a chave é calculada a caixa avisa que está
+conferindo, e a janela continua utilizável.
+
+- A senha nunca é guardada. A sessão e **Abrir Recente** lembram só o caminho do arquivo, então abrir de novo pede a senha.
+- O conteúdo fica na memória. **Salvar Como…**, **Salvar como PDF…**, **Imprimir…**, **Abrir com…** e extrair de um ZIP de um arquivo protegido o gravam **sem proteção**, então o visualizador pergunta antes.
+- Um arquivo com menos de 100 000 ou mais de 10 000 000 de rodadas da chave, ou de uma versão da proteção que este visualizador não conhece, é recusado, com o motivo.
+- **Atualizar…** não funciona num arquivo protegido, e diz isso: tire a senha antes (**Arquivo › Remover a senha…**) e atualize a cópia sem proteção.
+
+### Colocando, trocando e tirando a senha
+
+Com um arquivo aberto, **Arquivo > Proteger com senha…** (ou o mesmo item no menu de contexto da aba) pede uma senha nova duas vezes (pelo menos 8 caracteres). **Leia o aviso**: se você esquecer a senha,
+ninguém consegue abrir o arquivo de novo, e o visualizador não guarda cópia dela. A cópia protegida é gravada **ao lado** do original como `Nome (protected).wsnp`; o original não é tocado. Marque *Mover o arquivo original para a lixeira*
+se quiser que o protegido tome o lugar dele: o original só é movido depois que o novo arquivo foi relido e conferido. Para um arquivo que tem senha, **Trocar a senha…** pede a atual e uma nova digitada duas vezes, e **Remover a senha…**
+pede a atual e grava `Nome (unprotected).wsnp`: essa cópia não é protegida, e a caixa e o botão dizem isso. Uma senha errada diz que está errada e deixa tentar de novo; nada é gravado. Enquanto o arquivo é gravado e conferido a caixa avisa que está trabalhando, e a janela continua utilizável.
+Se o programa for interrompido no meio, um arquivo de trabalho oculto (`.Nome.….part`) pode ficar ao lado do original; apague-o.
+
 ## Conferindo um arquivo
 
 O visualizador confere um arquivo quando o abre, e de novo em segundo plano:
@@ -191,7 +210,7 @@ O que a atualização faz, arquivo por arquivo:
 4. Só então move o arquivo antigo para a **lixeira do sistema** e dá ao novo o nome dele. Nada é apagado para sempre. Se um passo falha, o arquivo antigo fica como estava e você é avisado do motivo; um disco ou uma pasta de rede sem lixeira é um desses casos.
 
 Não são atualizados, e o visualizador diz: arquivos não capturados pelo PageKeep, arquivos feitos por um PageKeep mais novo que o que o visualizador traz, um ZIP salvo pelo PageKeep (use **Salvar como .wsnp…** antes) ou o que foi convertido de um,
-arquivos protegidos por senha (esta versão não os abre), arquivos com um aplicativo, e arquivos com um script que o visualizador não reconhece ou não conseguiria reproduzir.
+arquivos protegidos por senha (tire a senha antes), arquivos com um aplicativo, e arquivos com um script que o visualizador não reconhece ou não conseguiria reproduzir.
 
 **A captura original continua no arquivo.** A primeira atualização guarda dentro dele, como estavam, o manifesto e a assinatura da captura (`_wsnp/original/`), e as atualizações seguintes guardam os mesmos.
 **Mostrar Metadados › Captura original** diz quando o arquivo foi atualizado, quem assinou o original e quantos dos arquivos dele continuam exatamente como capturados. Esse registro só responde por esses arquivos.
@@ -238,5 +257,5 @@ Relate um problema em <https://github.com/asantos43/wsnp-viewer/issues>, **sem a
 
 ## O que ainda não existe
 
-Ler um ZIP simples salvo pelo PageKeep e convertê-lo, exportar para PNG, JPG e PDF, busca em todos os snapshots abertos, proteção por senha e `.wsnpx` vêm em fases posteriores
+Ler um ZIP simples salvo pelo PageKeep e convertê-lo, exportar para PNG, JPG e PDF, busca em todos os snapshots abertos e `.wsnpx` vêm em fases posteriores
 ([`ARCHITECTURE.md`](ARCHITECTURE.md), "Phases").

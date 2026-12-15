@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { AppInfo, ExtractResult, IntegrityEvent, OpenResult, OpenWithResult, PrintResult, SaveResult, UpgradeRun, WsnpApi, ZipList } from '../core/api.ts'
+import type { AppInfo, ExtractResult, IntegrityEvent, OpenResult, OpenWithResult, PrintResult, RewriteResult, SaveResult, UpgradeRun, WsnpApi, ZipList } from '../core/api.ts'
 import type { UpgradeListing } from '../core/upgrade/types.ts'
 
 /** What the interface may ask of the main process: nothing else crosses the boundary (core/api.ts). */
@@ -20,7 +20,9 @@ const api: WsnpApi = {
   onOpened: (listener) => on<OpenResult[]>('wsnp:opened', listener),
   close: (id) => ipcRenderer.invoke('wsnp:close', id) as Promise<void>,
   readFile: (id, path) => ipcRenderer.invoke('wsnp:read-file', id, path),
-  saveFileAs: (id, path) => ipcRenderer.invoke('wsnp:save-as', id, path),
+  saveFileAs: (id, path, confirmed) => ipcRenderer.invoke('wsnp:save-as', id, path, confirmed),
+  protect: (id, request, confirmed) => ipcRenderer.invoke('wsnp:protect', id, request, confirmed === true) as Promise<RewriteResult>,
+  unlock: (path, password) => ipcRenderer.invoke('wsnp:unlock', path, password) as Promise<OpenResult>,
   verify: (id) => ipcRenderer.invoke('wsnp:verify', id) as Promise<void>,
   onIntegrity: (listener) => on<IntegrityEvent>('wsnp:integrity', listener),
   onOpenFile: (listener) => on<{ snapshotId: string; path: string }>('wsnp:open-file', listener),
@@ -39,14 +41,14 @@ const api: WsnpApi = {
   selectAllInPage: (id) => ipcRenderer.invoke('wsnp:page-select-all', id) as Promise<void>,
   onPageContext: (listener) => on<{ snapshotId: string; x: number; y: number; hasSelection: boolean }>('wsnp:page-context', listener),
   clearFindInPage: (id) => ipcRenderer.invoke('wsnp:page-find-clear', id) as Promise<void>,
-  print: (request) => ipcRenderer.invoke('wsnp:print', request) as Promise<PrintResult>,
-  savePdf: (request) => ipcRenderer.invoke('wsnp:save-pdf', request) as Promise<SaveResult>,
+  print: (request, confirmed) => ipcRenderer.invoke('wsnp:print', request, confirmed) as Promise<PrintResult>,
+  savePdf: (request, confirmed) => ipcRenderer.invoke('wsnp:save-pdf', request, confirmed) as Promise<SaveResult>,
   saveConverted: (id) => ipcRenderer.invoke('wsnp:save-converted', id) as Promise<SaveResult>,
   upgrade: {
     plan: (target) => ipcRenderer.invoke('wsnp:upgrade-plan', target) as Promise<UpgradeListing | null>,
     run: (token, choice) => ipcRenderer.invoke('wsnp:upgrade-run', token, choice) as Promise<UpgradeRun>,
   },
-  openWith: (id, path) => ipcRenderer.invoke('wsnp:open-with', id, path) as Promise<OpenWithResult>,
+  openWith: (id, path, confirmed) => ipcRenderer.invoke('wsnp:open-with', id, path, confirmed) as Promise<OpenWithResult>,
   openWithApp: (token, appId, always) => ipcRenderer.invoke('wsnp:open-with-app', token, appId, always) as Promise<OpenWithResult>,
   openWithCancel: (token) => ipcRenderer.invoke('wsnp:open-with-cancel', token) as Promise<void>,
   copyText: (text) => ipcRenderer.invoke('wsnp:copy', text) as Promise<void>,

@@ -129,8 +129,10 @@ first performance budgets.
 - **Integrity.** SHA-256 of every file in a `utilityProcess`; the result appears in the information bar when done.
 - **Search and print.** `findInPage` in the active snapshot; a text index in the main process for the search across open
   snapshots. Printing uses `printToPDF` or `print()` with header and footer.
-- **Password protection.** PBKDF2-SHA-256 and chunked AES-256-GCM with Node's `crypto`, decrypting only the chunks needed,
-  in memory only.
+- **Password protection.** `core/protection/` (`format`, `read`, `errors`): PBKDF2-SHA-256 (asynchronous, on the thread pool) and chunked AES-256-GCM with Node's `crypto`, the whole payload
+  opened chunk by chunk into memory, never to disk. The result is an in-memory `Archive` (`openArchiveBuffer`) that `openWsnp` validates like any file (an inner media type that differs from the outer, or a protected
+  file inside a protected one, is refused). A locked file is the issue `protected`; the interface asks, then calls `unlock(path, password)`. The main process refuses to write a protected snapshot's content out (Save As, PDF, print, Open With, ZIP extract) unless the interface passes `confirmed`. What is decrypted goes through the same snapshot host, policy and reader as any file (the policy allows no script, no script of the file runs, and the viewer's own behaviours and basic actions work on it, from the in-memory archive); the upgrade reads the file from disk, meets `protected` and refuses it with that reason, so a protected file is upgraded only after its password is removed.
+  Writing: `write.ts` seals a payload (a file read chunk by chunk, or bytes) into the three-entry layout, and `rewrite.ts` is the whole flow (open the source with the reader; write a hidden working file beside it; re-open it with the reader and compare the content hash and signature; then place it, either under a new name by an exclusive link, or over the old name after the old file went to the injected `trash`). The host's `wsnp:protect` handler takes ids and strings only and works on the file of the snapshot; Remove needs `confirmed`. The dialog is `src/components/ProtectDialog.tsx`; the commands are in the File menu and a tab's context menu.
 - **`.wsnpx`, last.** The application runs in a sandboxed `<iframe>` inside a view of the shell, the reader API of
   `FORMAT.md` section 8.5 is checked by the main process (source frame, granted permissions), and trust is remembered per hash set.
 

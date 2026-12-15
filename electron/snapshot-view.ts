@@ -94,8 +94,9 @@ export class SnapshotView {
     return this.view.webContents
   }
 
-  static async open(path: string, options: SnapshotViewOptions): Promise<SnapshotView> {
-    const archive = await openArchive(path)
+  /** `source` is a file on disk, or an archive of its own (the decrypted file of a protected snapshot, which has no file to open); the view closes it. */
+  static async open(source: string | Archive, options: SnapshotViewOptions): Promise<SnapshotView> {
+    const archive = typeof source === 'string' ? await openArchive(source) : source
     const snapshot = new SnapshotView(archive, options)
     try {
       snapshot.manifest = JSON.parse((await archive.read('manifest.json')).toString('utf8')) as Manifest

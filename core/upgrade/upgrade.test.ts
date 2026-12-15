@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { writeWsnp, type FixtureFile } from '../../fixtures/build.ts'
 import { capturedFiles, capturedOptions, OFFLINE_DIR, staleScript, type CapturedPage, type Kind } from '../../fixtures/captured.ts'
+import { protectFile, TEST_ITERATIONS } from '../../fixtures/protect.ts'
 import { ed25519Signer, fingerprintHex, writeSignedWsnp } from '../../fixtures/sign.ts'
 import { testVault } from '../../fixtures/vault.ts'
 import { writeZip } from '../archive/writer.ts'
@@ -247,6 +248,17 @@ describe('a file that is not upgraded stays as it is', () => {
     const zip = path.join(dir, 'a.zip')
     await writeZip(zip, [{ name: 'page.html', data: '<!-- Saved by PageKeep from https://reader.example on 2026 --><html></html>' }])
     expect(await inspectUpgrade(zip, context)).toMatchObject({ status: 'refused' })
+  })
+
+  test('a password-protected file is refused as that, whatever the password, and left as it is', async () => {
+    const plain = await write('plain.wsnp', 'pager')
+    const locked = path.join(dir, 'locked.wsnp')
+    await protectFile(plain, locked, { password: 'a long enough password', iterations: TEST_ITERATIONS })
+    const before = await fs.readFile(locked)
+    expect(await inspectUpgrade(locked, context)).toMatchObject({ status: 'refused', reason: 'protected' })
+    expect(await upgradeFile(locked, { manifest: 'x', acceptUntrusted: true }, context)).toMatchObject({ state: 'refused', reason: 'protected' })
+    expect((await fs.readFile(locked)).equals(before)).toBe(true)
+    expect(await fs.readdir(dir)).not.toContainEqual(expect.stringMatching(/\.part$/))
   })
 
   test('changed since it was looked at', async () => {

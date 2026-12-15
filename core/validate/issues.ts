@@ -17,6 +17,12 @@ export const ISSUE_CODES = [
   'application',
   'protected',
   'newer-version',
+  // a protected file (section 9) that cannot be opened with a password
+  'wrong-password',
+  'protected-layout',
+  'protected-version',
+  'protected-iterations',
+  'protected-damaged',
   // the manifest (steps 4 to 8 of the checklist)
   'no-manifest',
   'manifest-json',
@@ -59,4 +65,4 @@ export interface Issue {
 }
 
 /** Codes that mean "this viewer cannot open the file" but the file itself may be fine: said gently, not as an error. */
-export const UNSUPPORTED: readonly IssueCode[] = ['application', 'protected', 'newer-version']
+export const UNSUPPORTED: readonly IssueCode[] = ['application', 'protected', 'newer-version', 'protected-version', 'protected-iterations']

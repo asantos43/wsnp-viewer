@@ -1,6 +1,6 @@
 # Privacy
 
-*Last updated: 2026-12-14. [Português abaixo.](#privacidade)*
+*Last updated: 2026-12-15. [Português abaixo.](#privacidade)*
 
 WSNP Viewer opens web pages that were saved to a file. It is built so that **nothing leaves your computer**.
 
@@ -32,6 +32,8 @@ In the application's own folder (`~/.config/wsnp-viewer` on Linux, `%APPDATA%\ws
 | The files Chromium keeps for any window (caches of the interface itself) | the rest of the folder | they hold nothing from your snapshots |
 
 The **contents of a snapshot are never written to disk** by the viewer: it reads them from the `.wsnp` when they are needed and keeps them in memory while the tab is open.
+A **password-protected** file is opened the same way: the password you type is used once to derive the key, is never stored, logged or sent, and is not in the session or the recent list (those keep only the file's path, so the next start asks again). The decrypted content stays in memory; the viewer never writes it to disk unless you choose to (**Save As…**, **Save as PDF…**, **Print…**, **Open With…**, **Extract**), and then it asks you first, because the copy is not protected.
+When you choose **Protect with a Password…**, **Change Password…** or **Remove Password…**, the viewer writes a new file beside the one that is open (a protected copy, or an unprotected one when you remove the password and confirm it), through a hidden working file in the same folder that is renamed once it has been read back and checked, and removed if anything fails. The passwords you type are used for that one operation: they are never stored, logged or sent, and are not in the session or the recent list. The old file is moved to the system trash only if you tick that box. If the program is killed in the middle, the working file (`.<name>.….part`) may stay beside the original: it is encrypted when a password is being added or changed, and unprotected when one is being removed, so delete it.
 The only files it writes are the ones you ask for (**Save As…**, **Extract**, **Save as PDF…**, **Save as .wsnp…**), where you choose, and two exceptions: when you choose **Open With…**, a read-only copy of that one file is written to your system's temporary folder for the application you pick, and removed when the viewer quits; and a ZIP saved by an older PageKeep is converted to a `.wsnp` in your system's temporary folder, to be shown, and that file is deleted when you close the snapshot. The ZIP itself is never changed. When you **upgrade** a snapshot, the new file is written beside the old one and takes its name; the old one goes to your system's trash, where it stays until you empty it. Delete the folder above to remove everything the application kept (the files you upgraded stay as they are, and the next upgrade makes a new key).
 
 ## Files and their signatures
@@ -50,7 +52,7 @@ A change to this policy is made in this file and noted in `CHANGELOG.md`.
 
 # Privacidade
 
-*Última atualização: 2026-12-14.*
+*Última atualização: 2026-12-15.*
 
 O WSNP Viewer abre páginas da web que foram salvas num arquivo. Ele foi feito para que **nada saia do seu computador**.
 
@@ -79,6 +81,8 @@ Na pasta do próprio aplicativo (`~/.config/wsnp-viewer` no Linux, `%APPDATA%\ws
 | Os assinantes em que você decidiu confiar: a impressão digital de uma chave de assinatura e o nome que você deu | `trusted-signers.json` | para distinguir uma chave que você conhece de uma que não conhece (veja [`MANIFEST-SIGNING.md`](https://github.com/asantos43/wsnp-format/blob/main/MANIFEST-SIGNING.md)). **Deixar de confiar** remove uma |
 | A chave de assinatura do próprio visualizador: uma chave pública e a metade privada cifrada pelo sistema (o chaveiro, o Keychain ou a DPAPI) | `signing-key.json` | para assinar os arquivos que você atualizar. Criada na primeira atualização. Num Linux sem chaveiro a metade privada fica apenas ofuscada: outros programas seus poderiam lê-la |
 | Os arquivos que o Chromium guarda para qualquer janela (caches da própria interface) | o resto da pasta | não guardam nada dos seus snapshots |
+
+Um arquivo **protegido por senha** é aberto do mesmo modo: a senha que você digita serve uma vez para derivar a chave e nunca é guardada, registrada nem enviada, e não está na sessão nem na lista de recentes (que guardam só o caminho do arquivo, então na próxima vez ela é pedida de novo). O conteúdo decifrado fica na memória; o visualizador nunca o grava em disco, a não ser que você escolha (**Salvar Como…**, **Salvar como PDF…**, **Imprimir…**, **Abrir com…**, **Extrair**), e então ele pergunta antes, porque a cópia não é protegida.
 
 O **conteúdo de um snapshot nunca é gravado em disco** pelo visualizador: ele o lê do `.wsnp` quando precisa e o mantém na memória enquanto a aba está aberta. Os únicos arquivos que ele grava são os que você pede
 (**Salvar Como…**, **Extrair**, **Salvar como PDF…**, **Salvar como .wsnp…**), onde você escolhe, e duas exceções: quando você escolhe **Abrir com…**, uma cópia somente leitura desse arquivo é gravada na pasta temporária do sistema para o aplicativo que você escolher, e removida quando o visualizador fecha; e um ZIP salvo por um PageKeep antigo é convertido em um `.wsnp` na pasta temporária do sistema, para ser mostrado, e esse arquivo é apagado quando você fecha o snapshot. O ZIP em si nunca é alterado. Quando você **atualiza** um snapshot, o novo arquivo é gravado ao lado do antigo e fica com o nome dele; o antigo vai para a lixeira do sistema, onde fica até você esvaziá-la. Apague a pasta acima para remover tudo o que o aplicativo guardou (os arquivos atualizados continuam como estão, e a próxima atualização cria uma chave nova).

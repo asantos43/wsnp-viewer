@@ -58,13 +58,21 @@ export function printRequestOf(ws: Workspace, shown: () => string | null): Print
   // An SVG shown as a picture is printed as one.
   if (isSvg(file?.mediaType, path) && svgView.get() === 'image' && !isInner(path)) return { kind: 'image', id: tab.snapshotId, path }
   if (languageOf(file?.mediaType, path) === 'html' && !isInner(path)) return { kind: 'html', id: tab.snapshotId, path }
-  return { kind: 'text', title: basename(path), text: shown() ?? '', name: basename(path) }
+  return { kind: 'text', title: basename(path), text: shown() ?? '', name: basename(path), snapshotId: tab.snapshotId }
 }
 
 /** The snapshot of the tab on screen was made from a ZIP saved by PageKeep: it can be saved as a `.wsnp`. */
 export function canSaveWsnp(ws: Workspace): boolean {
   const tab = activeTabOf(ws)
   return Boolean(tab && ws.snapshots[tab.snapshotId]?.converted)
+}
+
+/** The snapshot of the tab on screen is a `.wsnp` file whose password can be added (not protected) or removed and changed (protected). A snapshot converted from a ZIP has no file of its own yet. */
+export function protectionOf(ws: Workspace, snapshotId?: string): { canProtect: boolean; canUnprotect: boolean } {
+  const id = snapshotId ?? activeTabOf(ws)?.snapshotId
+  const info = id ? ws.snapshots[id] : undefined
+  const usable = Boolean(info && !info.converted)
+  return { canProtect: usable && !info?.protected, canUnprotect: usable && Boolean(info?.protected) }
 }
 
 /** The snapshot of the tab on screen is a file of its own, not a converted ZIP: the one "Upgrade…" acts on. */

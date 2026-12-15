@@ -24,8 +24,7 @@ Before `.wsnp` existed, PageKeep saved a page as a plain ZIP. The viewer opens t
 - **Save as .wsnp…** (the button, or **File ▸ Save as .wsnp…**) writes the converted file where you choose, after it passes the same checks as any `.wsnp`. The ZIP is never changed.
 - A ZIP that is not PageKeep's, or whose `snapshot.json` cannot be used, is refused in words.
 
-A file that cannot be opened says why, in words: for example "made by a newer version of the format", "password-protected, and this version cannot open
-protected files yet", or "a .wsnpx file (a filled-in copy or an application), which this viewer can't open yet". An error stays on the screen until you dismiss it; an information goes by itself.
+A file that cannot be opened says why, in words: for example "made by a newer version of the format", "made with a protection this version does not know", or "a .wsnpx file (a filled-in copy or an application), which this viewer can't open yet". An error stays on the screen until you dismiss it; an information goes by itself.
 
 ## What works inside a page
 
@@ -136,6 +135,26 @@ A ZIP saved in a snapshot opens as a **list of its files**: name, size, packed s
 - A **right click** in the page of a snapshot opens a menu with **Select All**, **Copy**, **Print…** and **Save as PDF…**; in a text file, with **Select All** and **Copy**.
 - **Open File** is also an icon in the activity bar, above the printer.
 
+## Password-protected files
+
+A file made with a password (`FORMAT.md` section 9) opens like any other, from **Open File…**, a double click, the command line or a drop. The viewer first shows only that it is
+protected, its file name and a box for the password: nothing of the page is read before it. **Enter** (or **Open**) tries the password, **Esc** (or **Cancel**) gives up, and the box
+can show what you typed. A wrong password says so and lets you try again; a file that is damaged says that instead. While the key is worked out the box says it is checking, and the
+window stays usable.
+
+- The password is never stored. The session and **Open Recent** remember only the file's path, so reopening it asks again.
+- The content stays in memory. **Save As…**, **Save as PDF…**, **Print…**, **Open With…** and extracting from a ZIP of a protected file write it **unprotected**, so the viewer asks first.
+- A file with fewer than 100 000 or more than 10 000 000 key rounds, or from a version of the protection this viewer does not know, is refused, with the reason.
+- **Upgrade…** does not work on a protected file, and says so: remove the password first (**File › Remove Password…**), then upgrade the unprotected copy.
+
+### Adding, changing and removing a password
+
+With a file open, **File > Protect with a Password…** (or the same item in the context menu of its tab) asks for a new password twice (at least 8 characters). **Read the warning**: if you forget the password,
+nobody can open the file again, and the viewer keeps no copy of it. The protected copy is written **beside** the original as `Name (protected).wsnp`; the original is not touched. Tick *Move the original file to the trash*
+if you want the protected one to take its place: the original is moved only after the new file has been read back and checked. For a file that has a password, **Change Password…** needs the current one and a new one typed twice, and **Remove Password…**
+needs the current one and writes `Name (unprotected).wsnp`: that copy is not protected, and the dialog and its button say so. A wrong password says so and lets you try again; nothing is written. While the file is written and checked the dialog says it is working, and the window stays usable.
+If the program is stopped in the middle, a hidden working file (`.Name.….part`) may remain beside the original; delete it.
+
 ## Checking a file
 
 The viewer checks a file when it opens it, and again in the background:
@@ -189,7 +208,7 @@ What an upgrade does, file by file:
 4. Only then it moves the old file to your **system trash** and gives the new one its name. Nothing is ever deleted for good. If a step fails, the old file stays as it was and you are told why; a drive or a network folder with no trash is one of those cases.
 
 Not upgraded, and said so: files not captured by PageKeep, files made by a newer PageKeep than the viewer carries, a ZIP saved by PageKeep (use **Save as .wsnp…** first) or what was converted from one,
-password-protected files (this version cannot open them), files with an application, and files with a script the viewer does not recognise or would not be able to reproduce.
+password-protected files (remove the password first), files with an application, and files with a script the viewer does not recognise or would not be able to reproduce.
 
 **The original capture stays in the file.** The first upgrade keeps the capture's manifest and its signature, as they were, inside the file (`_wsnp/original/`), and later upgrades keep the same ones.
 **Show Metadata › Original capture** says when the file was upgraded, who signed the original and how many of its files are still exactly as captured. That record vouches only for those files.
@@ -236,5 +255,5 @@ report. Report a problem at <https://github.com/asantos43/wsnp-viewer/issues>, *
 
 ## What is not here yet
 
-Reading a plain ZIP saved by PageKeep and converting it, exporting to PNG, JPG and PDF, search across all open snapshots, password protection, and `.wsnpx` come in later phases
+Reading a plain ZIP saved by PageKeep and converting it, exporting to PNG, JPG and PDF, search across all open snapshots, and `.wsnpx` come in later phases
 ([`ARCHITECTURE.md`](ARCHITECTURE.md), "Phases").

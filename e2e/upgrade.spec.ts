@@ -9,6 +9,7 @@ import { openWsnp, verifyContents, verifySignature } from '../core/validate/inde
 import { checkSignature } from '../core/validate/signature.ts'
 import { writeWsnp } from '../fixtures/build.ts'
 import { capturedFiles, capturedOptions, OFFLINE_DIR, type CapturedPage, type Kind } from '../fixtures/captured.ts'
+import { protectFile } from '../fixtures/protect.ts'
 import { ed25519Signer, fingerprintHex, writeSignedWsnp } from '../fixtures/sign.ts'
 
 // End-to-end: a .wsnp written by PageKeep receives the offline scripts the viewer carries. Synthetic captures whose scripts
@@ -262,6 +263,31 @@ test('the reader options are written when ticked and removed when unticked; the 
   expect(second.entries.get('index.html')!.toString()).not.toContain('"direction"')
   expect(second.entries.get('index.html')!.toString()).not.toContain('"pictureSides"')
   expect(second.entries.get('_wsnp/original/manifest.json')).toEqual(was.entries.get('manifest.json'))
+})
+
+test('a password-protected file is refused with its reason, also when it is open and unlocked, and is left as it is', async () => {
+  const plain = await captured('linked', { name: 'plain.wsnp' })
+  const locked = path.join(dir, 'locked.wsnp')
+  await protectFile(plain, locked, { password: 'a long enough password', iterations: 100_000 })
+  fs.rmSync(plain)
+  const before = sha(locked)
+  const page = await launch([locked])
+  const dialog = page.getByRole('dialog', { name: 'Password required' })
+  await dialog.getByLabel('Password', { exact: true }).fill('a long enough password')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('tab', { name: 'Captured linked' })).toBeVisible()
+  // The page of an unlocked file works with the viewer's own behaviour, as any file does.
+  const frame = frameOf(page, 'linked')
+  await frame.locator('#next').click()
+  await expect(picture(frame)).toHaveAttribute('src', /page2\.png/)
+  await openUpgrade(page)
+  await expect(rowOf(page, 'locked.wsnp')).toContainText('Password-protected: an upgrade does not work on protected files')
+  await expect(dialogOf(page).getByRole('button', { name: 'Upgrade', exact: true })).toBeDisabled()
+  await dialogOf(page).getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialogOf(page)).toHaveCount(0)
+  expect(sha(locked)).toBe(before)
+  expect(fs.existsSync(trashed())).toBe(false)
+  expect(fs.readdirSync(dir).filter((n) => n.endsWith('.part'))).toEqual([])
 })
 
 test('when the old file cannot be moved to the trash, it stays as it is and nothing is left beside it', async () => {

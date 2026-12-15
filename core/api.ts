@@ -1,4 +1,5 @@
 import type { ExtractResult } from './extract.ts'
+import type { RewriteMode, RewriteResult } from './protection/rewrite.ts'
 import type { SnapshotInfo } from './snapshots.ts'
 import type { ZipEntryInfo } from './zip.ts'
 import type { UpgradeChoice, UpgradeListing, UpgradeOutcome } from './upgrade/types.ts'
@@ -9,15 +10,28 @@ export type OpenResult =
   | { ok: true; snapshot: SnapshotInfo; /** The file was open already: show its tab. */ already: boolean }
   | { ok: false; path: string; issues: Issue[]; omitted: number }
 
+export type { RewriteMode, RewriteResult }
+/** What the user chose in the dialog of Protect, Remove or Change Password. The passwords are used for this call only: not stored, not logged. */
+export interface ProtectionRequest {
+  mode: RewriteMode
+  /** The password the file has now (remove, change). */
+  password?: string
+  /** The password the new file will have (protect, change). */
+  newPassword?: string
+  /** Move the old file to the trash once the new one is verified, and give the new one its name. */
+  replace: boolean
+}
+
 export type ReadResult = { bytes: Uint8Array } | { error: 'no-snapshot' | 'no-file' | 'too-large' }
-export type SaveResult = { saved: true; path: string } | { saved: false; reason: 'cancelled' | 'error'; message?: string }
+/** `protected`: the snapshot is password-protected, and writing a file of it unprotected needs the user's yes (`confirmed`). */
+export type SaveResult = { saved: true; path: string } | { saved: false; reason: 'cancelled' | 'error' | 'protected'; message?: string }
 export type IntegrityEvent = { id: string; state: 'running'; done: number; total: number } | { id: string; state: 'done'; report: IntegrityReport }
 
 export type ZipList = { entries: ZipEntryInfo[]; truncated: boolean } | { error: 'no-snapshot' | 'no-file' | 'too-large' | 'not-zip' }
 export type { ExtractResult, ZipEntryInfo }
 /** What to print: the page of a snapshot, a picture of it, or a text (as the tab shows it). */
-export type PrintRequest = { kind: 'snapshot'; id: string } | { kind: 'image'; id: string; path: string } | { kind: 'html'; id: string; path: string } | { kind: 'text'; title: string; text: string; /** The name of the file, for the PDF's. */ name?: string }
-export type PrintResult = { printed: true } | { printed: false; reason: 'cancelled' | 'error' | 'unsupported'; message?: string }
+export type PrintRequest = { kind: 'snapshot'; id: string } | { kind: 'image'; id: string; path: string } | { kind: 'html'; id: string; path: string } | { kind: 'text'; title: string; text: string; /** The name of the file, for the PDF's. */ name?: string; /** The snapshot the text is from, so that a protected one is not printed unasked. */ snapshotId?: string }
+export type PrintResult = { printed: true } | { printed: false; reason: 'cancelled' | 'error' | 'unsupported' | 'protected'; message?: string }
 
 /** What came of "Open with…": the system asked which application to use, or why not. */
 export interface ChooserApp {
@@ -38,7 +52,7 @@ export interface Chooser {
 }
 export type OpenWithResult =
   | { opened: true; /** False when the system has no chooser and the default application was used. */ chooser: boolean }
-  | { opened: false; reason: 'cancelled' | 'unsafe' | 'no-file' | 'error'; message?: string }
+  | { opened: false; reason: 'cancelled' | 'unsafe' | 'no-file' | 'error' | 'protected'; message?: string }
   /** Nothing opened yet: the interface shows this choice, and answers with `openWithApp` or `openWithCancel`. */
   | { choose: Chooser }
 
@@ -83,7 +97,18 @@ export interface WsnpApi {
   /** A whole file of a snapshot, for a tab. */
   readFile(id: string, path: string): Promise<ReadResult>
   /** Asks where to save a file of a snapshot and writes it there, streamed. */
-  saveFileAs(id: string, path: string): Promise<SaveResult>
+  saveFileAs(id: string, path: string, confirmed?: boolean): Promise<SaveResult>
+  /**
+   * Opens a password-protected file with its password (FORMAT.md section 9). The password is used for this call only: it is not stored, logged or sent anywhere else.
+   * The answer is an ordinary `OpenResult`; a wrong password is a refusal with the issue `wrong-password`, to ask again.
+   */
+  unlock(path: string, password: string): Promise<OpenResult>
+  /**
+   * Adds, removes or changes the password of the file of a snapshot (FORMAT.md section 9, docs/VIEWER-GUIDELINES.md): a new file is written beside the old one,
+   * read back and verified, then put in place. Removing a password writes an unprotected copy, so it needs `confirmed` (the dialog the interface showed); without it
+   * nothing is done. The answer says where the new file is; the interface opens it.
+   */
+  protect(id: string, request: ProtectionRequest, confirmed?: boolean): Promise<RewriteResult>
   /** Starts the integrity pass (SHA-256 of every file); progress and the result arrive through `onIntegrity`. */
   verify(id: string): Promise<void>
   onIntegrity(listener: (event: IntegrityEvent) => void): () => void
@@ -100,7 +125,7 @@ export interface WsnpApi {
   /** A ZIP in a snapshot (a file of it, or an entry of a ZIP in it, `zip!/entry`): what is in it. */
   zipList(id: string, path: string): Promise<ZipList>
   /** Extracts the named entries (a folder means all under it): one file asks for a file name, the rest for a folder. */
-  zipExtract(id: string, path: string, names: string[], options?: { folder?: boolean }): Promise<ExtractResult>
+  zipExtract(id: string, path: string, names: string[], options?: { folder?: boolean; confirmed?: boolean }): Promise<ExtractResult>
   /** What the page of a snapshot has selected goes to the clipboard; false when nothing is selected. */
   copyFromPage(id: string): Promise<boolean>
   /** Finds text in the page of a snapshot: selects and shows the next (or previous) match, and says how many there are. `reset` starts from the top. */
@@ -111,9 +136,9 @@ export interface WsnpApi {
   onPageContext(listener: (at: { snapshotId: string; x: number; y: number; hasSelection: boolean }) => void): () => void
   /** Removes the selection the search left in the page. */
   clearFindInPage(id: string): Promise<void>
-  print(request: PrintRequest): Promise<PrintResult>
+  print(request: PrintRequest, confirmed?: boolean): Promise<PrintResult>
   /** Asks where to save a PDF of what `print` would print, and writes it there. */
-  savePdf(request: PrintRequest): Promise<SaveResult>
+  savePdf(request: PrintRequest, confirmed?: boolean): Promise<SaveResult>
   /** A ZIP saved by PageKeep was converted to show it: asks where to save the `.wsnp`, after the file passes the checks of the format. */
   saveConverted(id: string): Promise<SaveResult>
   /**
@@ -127,7 +152,7 @@ export interface WsnpApi {
     run(token: string, choice: UpgradeChoice): Promise<UpgradeRun>
   }
   /** Opens a file of a snapshot with an application the system asks the user to choose (a copy of the file is handed over, read-only). */
-  openWith(id: string, path: string): Promise<OpenWithResult>
+  openWith(id: string, path: string, confirmed?: boolean): Promise<OpenWithResult>
   /** The application chosen in the viewer's own chooser; `always` makes it the default for the type. */
   openWithApp(token: string, appId: string, always: boolean): Promise<OpenWithResult>
   /** The chooser was closed without a choice: the copy made for it is removed. */

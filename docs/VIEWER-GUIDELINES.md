@@ -135,12 +135,15 @@ and the integrity result (every file's SHA-256 checked: "intact" or which files 
 
 The viewer is where snapshots are protected, never the extension:
 
-- **Save with password**: the password typed twice, at least 8 characters, with a clear warning
+- **Save with password** (done: File menu and the tab's context menu, **Protect with a Password…**): the password typed twice, at least 8 characters, with a clear warning
   that a forgotten password cannot be recovered; writes a protected `.wsnp` as `FORMAT.md`
-  section 9 defines (`tests/wsnp-crypt.mjs` shows one implementation).
+  section 9 defines (at least 600 000 rounds, a fresh salt and nonce each time) beside the original, checks it, and moves the original to the trash only if asked.
+  **Change Password…** and **Remove Password…** work the same way (the current password is needed; removing says that the copy is unprotected).
 - **Opening** a protected file asks for the password, decrypts in memory only and says clearly when
-  the password is wrong.
-- A protected file can be saved again without a password (an explicit choice).
+  the password is wrong. Until then only "protected", the file name and the prompt are shown; the session and the recent
+  list keep the path only; anything that would write the content out unprotected asks first (done).
+- A protected file can be saved again without a password (an explicit choice, with a confirmation: done).
+- An unlocked file is shown like any other: no script of the file runs, and the viewer's own behaviours and basic actions work on it. **Upgrade…** refuses a protected file and says to remove the password first.
 - The password is never stored, logged or sent anywhere.
 
 ## Converting and exporting

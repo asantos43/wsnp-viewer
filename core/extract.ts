@@ -5,7 +5,7 @@ import { expandSelection, extractEntries, extractToFile, ZipError } from './zip.
 export type ExtractResult =
   | { extracted: number; /** The folder the files went to (several files) … */ folder?: string; /** … or the file (one). */ path?: string; skipped: number; firstSkipped?: { name: string; reason: string } }
   | { cancelled: true }
-  | { error: 'no-snapshot' | 'no-file' | 'too-large' | 'not-zip' | 'unreadable' }
+  | { error: 'no-snapshot' | 'no-file' | 'too-large' | 'not-zip' | 'unreadable' | 'protected' }
 
 /** Where the user wants the files: the dialogs are the caller's (Electron's, or a test's). */
 export interface ExtractAsk {

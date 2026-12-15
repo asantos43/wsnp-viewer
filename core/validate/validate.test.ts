@@ -8,6 +8,7 @@ import { WSNPX_TYPE } from '../manifest.ts'
 import { openWsnp, verifyContents, type Issue, type IssueCode } from './index.ts'
 import { scanCss, scanHtml } from './integrity.ts'
 import { isSafePath } from './structure.ts'
+import { writeProtected } from '../../fixtures/hostile.ts'
 
 let dir: string
 beforeAll(() => void (dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wsnp-validate-'))))
@@ -115,12 +116,18 @@ describe('openWsnp: what the file is', () => {
 
   it('says a protected file is password-protected, without reading further', async () => {
     const target = file()
+    await writeProtected(target)
+    expect(await codes(target)).toEqual(['protected'])
+  })
+
+  it('refuses a file that says it is protected but is not laid out as one', async () => {
+    const target = file()
     await writeZip(target, [
       { name: 'mimetype', data: WSNP_TYPE },
       { name: 'encryption.json', data: '{"encryption_version":"1.0"}' },
       { name: '_wsnp/encrypted', data: Buffer.alloc(64, 7) },
     ])
-    expect(await codes(target)).toEqual(['protected'])
+    expect(await codes(target)).toEqual(['protected-layout'])
   })
 
   it('says a file made by a newer version is that', async () => {

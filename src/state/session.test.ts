@@ -29,6 +29,25 @@ describe('session', () => {
     expect(JSON.stringify(session)).not.toContain('contents')
   })
 
+  it('remembers a protected snapshot by its path alone: not the names of the files in it, not its metadata, and no password', () => {
+    const p = snapshotInfo('p', 'Secret', { protected: true })
+    const ws = run(
+      { type: 'snapshot-opened', snapshot: p },
+      { type: 'open-file', snapshotId: 'p', path: 'assets/styles/site.css', keep: true },
+      { type: 'open-metadata', snapshotId: 'p' },
+      { type: 'snapshot-opened', snapshot: a },
+      { type: 'open-file', snapshotId: 'a', path: 'assets/files/report.pdf', keep: true },
+      { type: 'open-file', snapshotId: 'p', path: 'assets/styles/site.css', keep: true },
+    )
+    const session = sessionOf(ws)
+    expect(session.tabs.map((t) => [t.snapshot, t.kind, t.file])).toEqual([
+      ['/home/me/p.wsnp', 'page', undefined],
+      ['/home/me/a.wsnp', 'page', undefined],
+      ['/home/me/a.wsnp', 'file', 'assets/files/report.pdf'],
+    ])
+    expect(JSON.stringify(session)).not.toContain('site.css')
+    expect(session.tabs[session.active]).toMatchObject({ snapshot: '/home/me/p.wsnp', kind: 'page' })
+  })
   it('has nothing to remember when nothing is open', () => {
     expect(sessionOf(empty)).toEqual({ tabs: [], active: -1 })
   })

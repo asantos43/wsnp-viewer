@@ -5,7 +5,7 @@ import { basename } from '@/lib/format.ts'
 
 /** What the workbench can do; the menus, the keyboard and the native menu of macOS all end up here. */
 /** A command as the keyboard, the menus and the native menu of macOS name it. */
-export type AppCommand = CommandName | 'cycleEnd' | 'showAbout' | 'copy' | 'savePdf' | 'saveAsWsnp' | 'upgrade' | 'upgradeFiles' | 'upgradeFolder'
+export type AppCommand = CommandName | 'cycleEnd' | 'showAbout' | 'copy' | 'savePdf' | 'saveAsWsnp' | 'upgrade' | 'upgradeFiles' | 'upgradeFolder' | 'protect' | 'removePassword' | 'changePassword'
 
 export interface Commands {
   toggleSideBar: () => void
@@ -14,6 +14,10 @@ export interface Commands {
   print: () => void
   savePdf: () => void
   saveAsWsnp: () => void
+  /** Add, remove and change the password of the file on screen. */
+  protect: () => void
+  removePassword: () => void
+  changePassword: () => void
   upgrade: () => void
   upgradeFiles: () => void
   upgradeFolder: () => void
@@ -44,6 +48,9 @@ export interface Commands {
   canPrint: boolean
   /** The snapshot on screen was converted from a ZIP saved by PageKeep. */
   canSaveWsnp: boolean
+  /** The file on screen can get a password / has one that can be removed or changed. */
+  canProtect: boolean
+  canUnprotect: boolean
   /** The snapshot on screen is a `.wsnp` file: it can be looked at for an upgrade. */
   canUpgrade: boolean
   canGoBack: boolean
@@ -98,6 +105,10 @@ export const MENUS: MenuDef[] = [
       { separator: true },
       { id: 'saveAsWsnp', label: t('menu.saveAsWsnp'), disabled: !c.canSaveWsnp, run: c.saveAsWsnp },
       { id: 'savePdf', label: t('menu.savePdf'), disabled: !c.canPrint, run: c.savePdf },
+      { separator: true },
+      { id: 'protect', label: t('menu.protect'), disabled: !c.canProtect, run: c.protect },
+      { id: 'changePassword', label: t('menu.changePassword'), disabled: !c.canUnprotect, run: c.changePassword },
+      { id: 'removePassword', label: t('menu.removePassword'), disabled: !c.canUnprotect, run: c.removePassword },
       { separator: true },
       { id: 'print', label: t('menu.print'), shortcut: shortcut('Ctrl+P'), disabled: !c.canPrint, run: c.print },
       { separator: true },

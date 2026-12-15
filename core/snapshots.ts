@@ -39,6 +39,11 @@ export interface OpenSnapshot {
   types: ReadonlyMap<string, string>
   /** Whether the manifest is signed, and whether it is what was signed. */
   signature: SignatureInfo
+  /**
+   * The file is password-protected (FORMAT.md section 9): `archive` is the decrypted file, held in memory only, and `file` is the protected file on disk,
+   * which is not a readable `.wsnp` for anything but this module. Nothing of it may be written to disk unless the user asks for an unprotected copy.
+   */
+  protected?: true
   /** The signature is this viewer's own, on this computer: an upgrade made here. */
   own?: true
   /** What the file keeps of the capture it was upgraded from. */
@@ -56,6 +61,8 @@ export interface SnapshotInfo {
   converted?: ConvertedInfo
   manifest: Manifest
   signature: SignatureInfo
+  /** Password-protected: its content lives in memory only, and the interface asks before anything of it is written unprotected. */
+  protected?: true
   own?: true
   origin?: OriginInfo
   /** Every entry of the archive with its size, for the tree. */
@@ -69,6 +76,7 @@ export function infoOf(snapshot: OpenSnapshot): SnapshotInfo {
     ...(snapshot.converted ? { converted: { tool: snapshot.converted.tool, warnings: snapshot.converted.warnings, omitted: snapshot.converted.omitted, unrecorded: snapshot.converted.unrecorded } } : {}),
     manifest: snapshot.manifest,
     signature: snapshot.signature,
+    ...(snapshot.protected ? { protected: true as const } : {}),
     ...(snapshot.own ? { own: snapshot.own } : {}),
     ...(snapshot.origin ? { origin: snapshot.origin } : {}),
     files: snapshot.archive.entries.map((e) => ({ path: e.name, size: e.size, mediaType: snapshot.types.get(e.name) })),
@@ -102,12 +110,16 @@ export class SnapshotRegistry {
     return this.open.has(id)
   }
 
-  async openPath(path: string): Promise<OpenOutcome> {
+  /**
+   * Opens a file. A password-protected one is refused (`protected`) until `options.password` is given; the password is used for this call only:
+   * it is not kept here, in the snapshot or anywhere else.
+   */
+  async openPath(path: string, options: { password?: string } = {}): Promise<OpenOutcome> {
     for (const snapshot of this.open.values()) if (snapshot.path === path) return { ok: true, snapshot, already: true }
     const converted = (await isPageKeepZip(path)) ? await this.convert(path) : undefined
     if (converted && !converted.ok) return { ok: false, path, issues: converted.issues, omitted: 0 }
     const file = converted?.ok ? converted.file : path
-    const result = await openWsnp(file)
+    const result = await openWsnp(file, converted?.ok ? {} : { password: options.password })
     if (!result.ok) {
       if (converted?.ok) await fs.rm(converted.info.dir, { recursive: true, force: true })
       return { ok: false, path, issues: result.issues, omitted: result.omitted }
@@ -121,6 +133,7 @@ export class SnapshotRegistry {
       manifest: result.manifest,
       types: new Map(result.manifest.files.map((f) => [f.path, f.media_type])),
       signature: await verifySignature(result.archive),
+      ...(result.protected ? { protected: true as const } : {}),
     }
     if (snapshot.signature.state === 'valid' && snapshot.signature.fingerprint === (await this.options.ownFingerprint?.())) snapshot.own = true
     // A record that cannot be read says nothing; it does not keep the file from opening.
