@@ -1,8 +1,12 @@
+import type { CommandName } from '@core/shortcuts.ts'
 import type { MessageKey, Translate } from '@/i18n/index.ts'
 import type { MenuEntry } from '@/components/Menu.tsx'
 import { basename } from '@/lib/format.ts'
 
 /** What the workbench can do; the menus, the keyboard and the native menu of macOS all end up here. */
+/** A command as the keyboard, the menus and the native menu of macOS name it. */
+export type AppCommand = CommandName | 'cycleEnd' | 'showAbout' | 'copy' | 'savePdf' | 'saveAsWsnp' | 'upgrade' | 'upgradeFiles' | 'upgradeFolder' | 'protect' | 'removePassword' | 'changePassword'
+
 export interface Commands {
   toggleSideBar: () => void
   setTheme: (theme: 'auto' | 'dark' | 'light') => void
@@ -14,6 +18,9 @@ export interface Commands {
   protect: () => void
   removePassword: () => void
   changePassword: () => void
+  upgrade: () => void
+  upgradeFiles: () => void
+  upgradeFolder: () => void
   quickOpen: () => void
   commandPalette: () => void
   goBack: () => void
@@ -44,6 +51,8 @@ export interface Commands {
   /** The file on screen can get a password / has one that can be removed or changed. */
   canProtect: boolean
   canUnprotect: boolean
+  /** The snapshot on screen is a `.wsnp` file: it can be looked at for an upgrade. */
+  canUpgrade: boolean
   canGoBack: boolean
   canGoForward: boolean
   /** The tab on screen has a zoom: its own, or one it keeps for itself. */
@@ -89,6 +98,10 @@ export const MENUS: MenuDef[] = [
           { id: 'clear', label: t('menu.clearRecent'), disabled: !c.recent.length, run: c.clearRecent },
         ],
       },
+      { separator: true },
+      { id: 'upgrade', label: t('menu.upgrade'), disabled: !c.canUpgrade, run: c.upgrade },
+      { id: 'upgradeFiles', label: t('menu.upgradeFiles'), run: c.upgradeFiles },
+      { id: 'upgradeFolder', label: t('menu.upgradeFolder'), run: c.upgradeFolder },
       { separator: true },
       { id: 'saveAsWsnp', label: t('menu.saveAsWsnp'), disabled: !c.canSaveWsnp, run: c.saveAsWsnp },
       { id: 'savePdf', label: t('menu.savePdf'), disabled: !c.canPrint, run: c.savePdf },

@@ -46,6 +46,9 @@ describe('serveEntry', () => {
     expect(res.status).toBe(200)
     expect(res.headers['content-type']).toBe('text/html')
     expect(res.headers['content-security-policy']).toBe(SNAPSHOT_CSP)
+    // No script of a file runs, and no name is looked up ahead of a click.
+    expect(SNAPSHOT_CSP).toContain("script-src 'none'")
+    expect(res.headers['x-dns-prefetch-control']).toBe('off')
     expect(res.headers['access-control-allow-origin']).toBe('*')
     expect(res.headers['cache-control']).toBe('no-store')
     expect(await text(res.body)).toContain('<h2 id="item">')

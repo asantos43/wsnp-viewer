@@ -51,7 +51,7 @@ export function StatusBar({ zoom, showZoom, onResetZoom, onZoom, ws, signers, on
   } catch {
     host = m?.source.url ?? ''
   }
-  const sig = snapshot ? describeSignature(t, snapshot.signature, signers) : undefined
+  const sig = snapshot ? describeSignature(t, snapshot.signature, signers, snapshot) : undefined
   const left: ReactNode = m ? (
     <>
       <button type="button" onClick={() => onOpenExternal(m.source.url)} className={clickable} title={t('status.source', { url: m.source.url })}>

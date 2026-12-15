@@ -3,10 +3,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { networkProbeFiles, PNG_1X1, RICH_PDF, RICH_ZIP, richFiles, writeRichWsnp, writeSampleWsnp, writeWsnp } from '../fixtures/build.ts'
+import { networkProbeFiles, networkProbeScript, PNG_1X1, RICH_PDF, RICH_ZIP, richFiles, writeRichWsnp, writeSampleWsnp, writeWsnp } from '../fixtures/build.ts'
 import { writeApplication, writeManifestEdited, writeManifestSizeEdited, writeNewer, writeNotAZip, writeTampered } from '../fixtures/hostile.ts'
 import { startProbeServer } from '../prototype/harness.ts'
-import { takesMouse } from './frame.ts'
+import { readerIn, takesMouse } from './frame.ts'
 
 // End-to-end: opening files and working with them in the real app. Files are synthetic and made in a folder of each test.
 const noSandbox = process.env.CI && process.platform === 'linux' ? ['--no-sandbox'] : []
@@ -66,8 +66,10 @@ test('the files named on the command line open, each in a tab of its own, and th
   await expect(activeTab(page)).toContainText('Second page')
   await expect(page.getByRole('listbox', { name: 'Open Snapshots' }).getByRole('option')).toHaveCount(2)
   await expect(frameOf(page, 'Second page').locator('h2')).toHaveText('Item 1')
-  // (The page's own script has to have run before the button does anything.)
-  await expect(frameOf(page, 'Second page').locator('html')).toHaveAttribute('data-offline', 'ready')
+  // (The viewer's script has to be there before the button does anything; the page's own never runs.)
+  await readerIn(frameOf(page, 'Second page'))
+  await expect(frameOf(page, 'Second page').locator('html')).not.toHaveAttribute('data-offline')
+  await takesMouse(frameOf(page, 'Second page'))
   await frameOf(page, 'Second page').getByRole('button', { name: 'Next' }).click()
   await expect(frameOf(page, 'Second page').locator('h2')).toHaveText('Item 2')
   // Another tab shows another snapshot; the first keeps its own state.
@@ -215,6 +217,11 @@ test('nothing reaches the network from a snapshot in a tab', async () => {
     const file = path.join(dir, 'probe.wsnp')
     await writeWsnp(file, networkProbeFiles(server.origin), { title: 'Probe' })
     const page = await launch(file)
+    await readerIn(frameOf(page, 'Probe'))
+    // The page's script does not run; the same attempts, made in the page by the test, get nowhere either.
+    await expect(frameOf(page, 'Probe').locator('html')).not.toHaveAttribute('data-probe')
+    const probed = await (await page.locator('iframe[title="Snapshot: Probe"]').elementHandle())!.contentFrame()
+    await probed!.evaluate(networkProbeScript(server.origin))
     await expect(frameOf(page, 'Probe').locator('html')).toHaveAttribute('data-probe', 'ran')
     await page.waitForTimeout(1000)
     expect(server.hits).toEqual([])
@@ -236,7 +243,7 @@ test('files that cannot be opened are refused in plain words, and the newer and 
   await expect(page.getByRole('alert')).toContainText('Could not open Bad.wsnp: This is not a WSNP file: it is not a ZIP archive.')
   const notes = page.getByRole('status')
   await expect(notes.filter({ hasText: 'Newer.wsnp can’t be opened' })).toContainText('newer version')
-  await expect(notes.filter({ hasText: 'App.wsnp can’t be opened' })).toContainText('application this viewer can’t run yet')
+  await expect(notes.filter({ hasText: 'App.wsnp can’t be opened' })).toContainText('a filled-in copy or an application), which this viewer can’t open yet')
   await expect(page.getByText(/broken/i)).toHaveCount(0)
 })
 
@@ -393,8 +400,8 @@ test('tabs can be dragged to a new place', async () => {
   const page = await launch(...files)
   // A page keeps its state when its tab moves: moving an iframe in the document would reload it.
   await tabs(page).first().click()
-  // The page's own script has to be there before its button is pressed.
-  await expect(frameOf(page, 'A').locator('html')).toHaveAttribute('data-offline', 'ready')
+  // The viewer's script has to be there before the button is pressed.
+  await readerIn(frameOf(page, 'A'))
   await (await ready(page, 'A')).getByRole('button', { name: 'Next' }).click()
   await expect(frameOf(page, 'A').locator('h2')).toHaveText('Item 2')
   // The drag itself is the browser's; what is tested is what the tab strip does with the events it gets.
@@ -451,7 +458,7 @@ test('Open Recent lists the files opened before, by name, and opens one', async 
 test('the interface offers nothing more to a snapshot than its own files', async () => {
   const page = await launch(await harbor())
   const frame = await ready(page, 'Harbor Times')
-  await expect(frame.locator('html')).toHaveAttribute('data-offline', 'ready')
+  await readerIn(frame)
   // From inside the frame: the interface, its storage and the other files of the profile are out of reach.
   const seen = await frame.locator('html').evaluate(() => ({
     origin: window.origin,

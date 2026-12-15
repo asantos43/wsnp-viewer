@@ -76,6 +76,16 @@ export type Action =
   | { type: 'step'; direction: 1 | -1 }
   | { type: 'select'; snapshotId: string }
   | { type: 'integrity'; event: IntegrityEvent }
+  /** The file of an open snapshot was replaced (an upgrade) and opened again: its tabs stay, showing the new one. */
+  | { type: 'snapshot-replaced'; oldId: string; snapshot: SnapshotInfo }
+
+/** The key a tab of `oldId` has once its snapshot is `id`; other keys as they are. */
+export function rekeyed(key: string, oldId: string, id: string): string {
+  if (key === snapshotKey(oldId)) return snapshotKey(id)
+  if (key === metadataKey(oldId)) return metadataKey(id)
+  const files = fileKey(oldId, '')
+  return key.startsWith(files) ? fileKey(id, key.slice(files.length)) : key
+}
 
 /** Pinned tabs come first, in the order they have; the rest keep theirs. */
 const arranged = (tabs: Tab[]): Tab[] => [...tabs.filter((t) => t.pinned), ...tabs.filter((t) => !t.pinned)]
@@ -202,6 +212,22 @@ export function reduce(ws: Workspace, action: Action): Workspace {
       if (!ws.snapshots[event.id]) return ws
       const state: IntegrityState = event.state === 'running' ? { state: 'running', done: event.done, total: event.total } : { state: 'done', report: event.report }
       return { ...ws, integrity: { ...ws.integrity, [event.id]: state } }
+    }
+    case 'snapshot-replaced': {
+      const { oldId, snapshot } = action
+      const { id } = snapshot
+      if (!ws.snapshots[oldId] || oldId === id) return ws
+      // Already open under its new name: the tabs of the old one only close.
+      if (ws.snapshots[id]) return without(ws, new Set([snapshotKey(oldId)]))
+      const rekey = (key: string) => rekeyed(key, oldId, id)
+      const snapshots = { ...ws.snapshots, [id]: snapshot }
+      const integrity = { ...ws.integrity }
+      const shownAnyway = { ...ws.shownAnyway }
+      delete snapshots[oldId]
+      delete integrity[oldId]
+      delete shownAnyway[oldId]
+      const tabs = ws.tabs.map((t) => (t.snapshotId === oldId ? { ...t, key: rekey(t.key), snapshotId: id } : t))
+      return { ...ws, snapshots, integrity, shownAnyway, tabs, active: ws.active === null ? null : rekey(ws.active), recent: ws.recent.map(rekey), selected: ws.selected === oldId ? id : ws.selected }
     }
   }
 }

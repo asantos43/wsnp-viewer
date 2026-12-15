@@ -8,6 +8,8 @@ import type { Manifest } from './manifest.ts'
 import { serveEntry, type ServeResult } from './serve.ts'
 import { MAX_DEPTH, partsOf } from './vpath.ts'
 import { openZipBuffer, type ZipArchive, ZipError } from './zip.ts'
+import { readOrigin } from './upgrade/origin.ts'
+import type { OriginInfo } from './upgrade/types.ts'
 import { ZIP_LIMIT } from './filekind.ts'
 import { openWsnp, verifyContents, verifySignature, type Issue, type IssueCode, type SignatureInfo } from './validate/index.ts'
 
@@ -42,6 +44,10 @@ export interface OpenSnapshot {
    * which is not a readable `.wsnp` for anything but this module. Nothing of it may be written to disk unless the user asks for an unprotected copy.
    */
   protected?: true
+  /** The signature is this viewer's own, on this computer: an upgrade made here. */
+  own?: true
+  /** What the file keeps of the capture it was upgraded from. */
+  origin?: OriginInfo
 }
 
 export type OpenOutcome =
@@ -57,6 +63,8 @@ export interface SnapshotInfo {
   signature: SignatureInfo
   /** Password-protected: its content lives in memory only, and the interface asks before anything of it is written unprotected. */
   protected?: true
+  own?: true
+  origin?: OriginInfo
   /** Every entry of the archive with its size, for the tree. */
   files: { path: string; size: number; mediaType?: string }[]
 }
@@ -69,6 +77,8 @@ export function infoOf(snapshot: OpenSnapshot): SnapshotInfo {
     manifest: snapshot.manifest,
     signature: snapshot.signature,
     ...(snapshot.protected ? { protected: true as const } : {}),
+    ...(snapshot.own ? { own: snapshot.own } : {}),
+    ...(snapshot.origin ? { origin: snapshot.origin } : {}),
     files: snapshot.archive.entries.map((e) => ({ path: e.name, size: e.size, mediaType: snapshot.types.get(e.name) })),
   }
 }
@@ -76,11 +86,14 @@ export function infoOf(snapshot: OpenSnapshot): SnapshotInfo {
 /** The open snapshots. A file that is already open is not opened twice: the caller shows the tab it has. */
 export class SnapshotRegistry {
   private readonly open = new Map<string, OpenSnapshot>()
-  private readonly options: { tempRoot: string; generator: { name: string; version: string } }
+  private readonly options: { tempRoot: string; generator: { name: string; version: string }; ownFingerprint?: () => Promise<string | undefined> }
 
-  /** `tempRoot` is where a converted ZIP is written while it is open; `generator` is named in what the conversion writes. */
-  constructor(options: { tempRoot?: string; generator?: { name: string; version: string } } = {}) {
-    this.options = { tempRoot: options.tempRoot ?? os.tmpdir(), generator: options.generator ?? { name: 'WSNP Viewer', version: '0.0.0' } }
+  /**
+   * `tempRoot` is where a converted ZIP is written while it is open; `generator` is named in what the conversion writes;
+   * `ownFingerprint` says which key is this viewer's own.
+   */
+  constructor(options: { tempRoot?: string; generator?: { name: string; version: string }; ownFingerprint?: () => Promise<string | undefined> } = {}) {
+    this.options = { tempRoot: options.tempRoot ?? os.tmpdir(), generator: options.generator ?? { name: 'WSNP Viewer', version: '0.0.0' }, ownFingerprint: options.ownFingerprint }
   }
   /** The ZIPs opened inside snapshots (the last few: listing, viewing and extracting ask again and again). */
   private readonly zips = new Map<string, Promise<ZipArchive>>()
@@ -122,6 +135,10 @@ export class SnapshotRegistry {
       signature: await verifySignature(result.archive),
       ...(result.protected ? { protected: true as const } : {}),
     }
+    if (snapshot.signature.state === 'valid' && snapshot.signature.fingerprint === (await this.options.ownFingerprint?.())) snapshot.own = true
+    // A record that cannot be read says nothing; it does not keep the file from opening.
+    const origin = await readOrigin(result.archive, result.manifest).catch(() => ({ matching: 0, total: 0, wasSigned: false, unreadable: true }))
+    if (origin) snapshot.origin = origin
     this.open.set(snapshot.id, snapshot)
     return { ok: true, snapshot, already: false }
   }

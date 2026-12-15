@@ -24,7 +24,19 @@ Before `.wsnp` existed, PageKeep saved a page as a plain ZIP. The viewer opens t
 - **Save as .wsnp…** (the button, or **File ▸ Save as .wsnp…**) writes the converted file where you choose, after it passes the same checks as any `.wsnp`. The ZIP is never changed.
 - A ZIP that is not PageKeep's, or whose `snapshot.json` cannot be used, is refused in words.
 
-A file that cannot be opened says why, in words: for example "made by a newer version of the format", "made with a protection this version does not know", or "contains an application this viewer cannot run yet". An error stays on the screen until you dismiss it; an information goes by itself.
+A file that cannot be opened says why, in words: for example "made by a newer version of the format", "made with a protection this version does not know", or "a .wsnpx file (a filled-in copy or an application), which this viewer can't open yet". An error stays on the screen until you dismiss it; an information goes by itself.
+
+## What works inside a page
+
+**No script of a file ever runs.** What a page does on a click is done by the viewer's own code:
+
+- **The standard behaviours** of the format (tabs, collapsible sections, menus, dialogs, carousels, galleries, sliders, a picture viewer, editors, split panes),
+  in pages saved with them, such as PageKeep's.
+- **Basic actions** a page asks for on its elements: show and hide, change a style, step through a group, put a recorded piece in a region. By mouse and by keyboard.
+- Anything else that only a script of the file did (a calculation, a search of its own, an animation) does not happen. This includes pages of files made by older
+  tools whose script did more than these behaviours: the page is shown as recorded.
+
+A web or mail link you click opens in your browser or mail program. A page cannot open one by itself.
 
 ## The window
 
@@ -79,7 +91,7 @@ Zoom belongs to the **tab**, never to the whole application (the interface, the 
 
 | File | What you get |
 | --- | --- |
-| The snapshot itself | The page, as it was, with the scripts of the format working (carousels, tabs, menus). |
+| The snapshot itself | The page, as it was. Carousels, tabs, menus and other recorded behaviours work: the viewer runs its own code for them, never a script the file carries ([below](#what-works-inside-a-page)). |
 | HTML, CSS, JavaScript, TypeScript, JSON, XML, Markdown, YAML, text, SVG, and source in Python, C, C++, C#, Java, Kotlin, Scala, Go, Rust, Swift, Dart, PHP, Ruby, Perl, Lua, R, Groovy, Haskell, Julia, Clojure, Erlang, Pascal (`.pas`, `.pp`, `.dpr`, `.lpr`, `.inc`), shell (`.sh`, `.bash`, `.zsh`), PowerShell, SQL, TOML, INI and `.env`, Dockerfile, CMake, Diff, Protocol Buffers, SCSS, Sass, Less | Source with colours and line numbers, read-only. A minified or one-line HTML, CSS, JavaScript, JSON or XML file is shown **laid out** (indented, one member to a line): the toolbar's **Format** button shows it as it was saved, and Save As always writes the file as it was saved. **Word Wrap** wraps long lines (`Alt+Z`). Both choices are for every file, are kept, and are in Settings too. A file over 2 MB is shown as saved. |
 | Pictures | The picture with a **toolbar**: zoom out and in, a box (Fit, Fit Width, Fit Page, 25 % to 400 % and more), actual size (1:1), **Save As…**. `Ctrl` and the wheel zoom around the pointer, `+` `-` `0` zoom from the keyboard, and a zoomed picture is dragged. The zoom stays with the tab. |
 | PDFs | The pages, one after the other, with selectable text, and a **toolbar**: the same zoom, previous and next page, a box to go to a page, **Save As…**. Not yet: links and forms inside the PDF, and a password for a protected PDF (it says so, and can be saved). |
@@ -133,7 +145,7 @@ window stays usable.
 - The password is never stored. The session and **Open Recent** remember only the file's path, so reopening it asks again.
 - The content stays in memory. **Save As…**, **Save as PDF…**, **Print…**, **Open With…** and extracting from a ZIP of a protected file write it **unprotected**, so the viewer asks first.
 - A file with fewer than 100 000 or more than 10 000 000 key rounds, or from a version of the protection this viewer does not know, is refused, with the reason.
-- **Upgrade** (when it is offered) does not open protected files.
+- **Upgrade…** does not work on a protected file, and says so: remove the password first (**File › Remove Password…**), then upgrade the unprotected copy.
 
 ### Adding, changing and removing a password
 
@@ -167,8 +179,42 @@ PageKeep signs every `.wsnp` it writes with a key that stays in your browser. Th
 - **Signed by a key this viewer does not know yet**: the signature is good (the manifest was not edited after signing), but anyone can make a key. If you know it is yours
   (PageKeep's Help shows the fingerprint of yours), choose **Trust this signer** in **Show Metadata** and, if you like, give it a name.
 - **Signed by** a name you gave: a key you trust. **Stop trusting** undoes it.
+- **Upgraded here**: this viewer signed the file on this computer when it [upgraded it](#upgrading-a-snapshot). That signature says the upgrade was done here, **not** that the page is what was captured:
+  beside it you see who signed the original, if anyone.
 
 The design is in [`MANIFEST-SIGNING.md`](https://github.com/asantos43/wsnp-format/blob/main/MANIFEST-SIGNING.md).
+
+## Upgrading a snapshot
+
+A `.wsnp` carries the scripts that make its carousels, tabs and image readers work offline. When PageKeep fixes or improves one of them, the files you already saved keep the old
+one. An **upgrade** makes a signed copy of the file in the newest layout, with the scripts this version of the viewer carries, for use elsewhere.
+
+This viewer does not run the scripts of a file: it has its own, so a page already works here before any upgrade. Upgrading is for the file itself, when it is opened elsewhere (unpacked into a browser, for
+example), and for the two options of an image reader below, which this viewer follows.
+
+- **File › Upgrade…** upgrades the snapshot on screen, also when it is up to date (to change the options of an image reader). Nothing over the page offers it by itself: an older script changes nothing you see here.
+- **File › Upgrade Files…** and **File › Upgrade Folder…** upgrade several at once: a folder's own `.wsnp` files (not those of folders inside it, and up to 1000). Each file has its line, with what happened to it; one that cannot be upgraded does not stop the others.
+
+Before anything is written, you see what would be done:
+
+- For a file with an **image reader**, two boxes, ticked as the file is now: **Reads right to left**, and **Clicking the left half goes back** (in a right-to-left file it reads **Clicking the right half goes back**).
+- For a file that is **not signed**, or signed by a key you have not trusted, you have to confirm: the new signature attests only the upgrade, not where the page came from.
+
+What an upgrade does, file by file:
+
+1. It checks the whole file. A file that is **not valid** (changed after it was saved, damaged, or with a signature that does not check) is **refused**, so that it never gets a new signature.
+2. It writes the new file beside the old one. **The captured page and files are not changed**, apart from the options you ticked.
+3. It signs the new file with **this viewer's own key**, reads it back and checks it.
+4. Only then it moves the old file to your **system trash** and gives the new one its name. Nothing is ever deleted for good. If a step fails, the old file stays as it was and you are told why; a drive or a network folder with no trash is one of those cases.
+
+Not upgraded, and said so: files not captured by PageKeep, files made by a newer PageKeep than the viewer carries, a ZIP saved by PageKeep (use **Save as .wsnp…** first) or what was converted from one,
+password-protected files (remove the password first), files with an application, and files with a script the viewer does not recognise or would not be able to reproduce.
+
+**The original capture stays in the file.** The first upgrade keeps the capture's manifest and its signature, as they were, inside the file (`_wsnp/original/`), and later upgrades keep the same ones.
+**Show Metadata › Original capture** says when the file was upgraded, who signed the original and how many of its files are still exactly as captured. That record vouches only for those files.
+
+**The viewer's key.** It is made the first time you upgrade, on your computer, and its private half is kept encrypted by the system (the keyring on Linux, the Keychain on macOS, DPAPI on Windows).
+On a Linux system **without a keyring** the key is kept in a form other programs of yours could read, and they could sign as this viewer; the dialog warns you. Other computers have other keys, so a file upgraded on one shows on another as signed by a key it does not know.
 
 ## Shortcuts
 

@@ -99,6 +99,22 @@ if (fs.existsSync(unpacked) && process.platform === 'linux') {
   const exe = path.join(unpacked, 'wsnp-viewer')
   const run = spawnSync(exe, [...(args.includes('--no-sandbox') ? ['--no-sandbox'] : []), '--app-version'], { encoding: 'utf8', timeout: 60_000 })
   check(run.status === 0 && run.stdout.trim().split('\n').pop() === version, 'the application starts and says its version', `${run.status} ${run.stdout} ${run.stderr.slice(-300)}`)
+
+  // "Upgrade…" writes PageKeep's functions into files as their own source (Function.prototype.toString()): anything between the sources and the
+  // package that rewrote them would break every upgraded file. The end-to-end tests of the upgrade, run on the packaged application, compare what it writes.
+  const upgrade = 'the application upgrades a snapshot and writes what PageKeep writes'
+  const playwright = path.join(root, 'node_modules', '@playwright', 'test', 'cli.js')
+  // (This script of `main` also checks older tags, which may have no upgrade.)
+  if (!fs.existsSync(path.join(root, 'e2e', 'upgrade.spec.ts')) || !fs.existsSync(playwright)) skip(upgrade, 'no upgrade tests or no Playwright here')
+  else {
+    // Retried: under Playwright a window now and then stays blank at launch (the application opened by itself does not).
+    const tests = spawnSync(process.execPath, [playwright, 'test', 'e2e/upgrade.spec.ts', '--retries=2'], {
+      cwd: root,
+      stdio: 'inherit',
+      env: { ...process.env, WSNP_E2E_APP: exe, ...(args.includes('--no-sandbox') ? { WSNP_E2E_NO_SANDBOX: '1' } : {}) },
+    })
+    check(tests.status === 0, upgrade)
+  }
 } else skip('the application starts and says its version', 'no linux-unpacked folder on this system')
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall packaging checks passed')

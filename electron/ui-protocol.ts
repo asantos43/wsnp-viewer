@@ -6,11 +6,11 @@ import { UI_SCHEME } from './snapshot-view.ts'
 export const UI_ORIGIN = `${UI_SCHEME}://host`
 
 /**
- * The interface's own policy. Snapshots are embedded as frames, and a click on a web link inside one is a navigation of
- * that frame, so `frame-src` has to allow web addresses: if it did not, the frame would turn into an error page and
+ * The interface's own policy. Snapshots are embedded as frames, and a click on a web or mail link inside one is a navigation of
+ * that frame, so `frame-src` has to allow those addresses: if it did not, the frame would turn into an error page and
  * `will-frame-navigate` would never fire (docs/ARCHITECTURE.md, "Phase 1 spike results").
  */
-export const UI_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' blob: data:; connect-src 'self'; frame-src wsnp: https: http:"
+export const UI_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' blob: data:; connect-src 'self'; frame-src wsnp: https: http: mailto:"
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',

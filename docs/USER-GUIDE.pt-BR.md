@@ -24,7 +24,19 @@ Antes de existir o `.wsnp`, o PageKeep salvava uma página como um ZIP simples. 
 - **Salvar como .wsnp…** (o botão, ou **Arquivo ▸ Salvar como .wsnp…**) grava o arquivo convertido onde você escolher, depois que ele passa pelas mesmas verificações de qualquer `.wsnp`. O ZIP nunca é alterado.
 - Um ZIP que não é do PageKeep, ou cujo `snapshot.json` não pode ser usado, é recusado em palavras.
 
-Um arquivo que não pode ser aberto diz por quê, em palavras: por exemplo "feito por uma versão mais nova do formato", "feito com uma proteção que esta versão não conhece" ou "contém um aplicativo que este visualizador ainda não consegue executar". Um erro fica na tela até você dispensá-lo; uma informação some sozinha.
+Um arquivo que não pode ser aberto diz por quê, em palavras: por exemplo "feito por uma versão mais nova do formato", "feito com uma proteção que esta versão não conhece" ou "é um arquivo .wsnpx (uma cópia preenchida ou um aplicativo), que este visualizador ainda não abre". Um erro fica na tela até você dispensá-lo; uma informação some sozinha.
+
+## O que funciona dentro de uma página
+
+**Nenhum script de um arquivo é executado.** O que uma página faz num clique é feito pelo código do próprio visualizador:
+
+- **Os comportamentos padrão** do formato (abas, seções recolhíveis, menus, caixas de diálogo, carrosséis, galerias, controles deslizantes, um visualizador de imagens,
+  editores, painéis divididos), nas páginas salvas com eles, como as do PageKeep.
+- **Ações básicas** que uma página pede nos seus elementos: mostrar e esconder, mudar um estilo, avançar num grupo, colocar um trecho registrado numa região. Com o mouse e com o teclado.
+- O que só um script do arquivo fazia (um cálculo, uma busca própria, uma animação) não acontece. Isso inclui páginas de arquivos feitos por ferramentas antigas cujo
+  script fazia mais do que esses comportamentos: a página aparece como foi registrada.
+
+Um link da web ou de e-mail que você clica abre no seu navegador ou programa de e-mail. Uma página não abre um sozinha.
 
 ## A janela
 
@@ -80,7 +92,7 @@ O zoom é da **aba**, nunca do aplicativo inteiro (a interface, os menus e as ou
 
 | Arquivo | O que você vê |
 | --- | --- |
-| O próprio snapshot | A página, como era, com os scripts do formato funcionando (carrosséis, abas, menus). |
+| O próprio snapshot | A página, como era. Carrosséis, abas, menus e outros comportamentos registrados funcionam: o visualizador usa o código dele para isso, nunca um script que o arquivo traz ([abaixo](#o-que-funciona-dentro-de-uma-página)). |
 | HTML, CSS, JavaScript, TypeScript, JSON, XML, Markdown, YAML, texto, SVG, e código-fonte em Python, C, C++, C#, Java, Kotlin, Scala, Go, Rust, Swift, Dart, PHP, Ruby, Perl, Lua, R, Groovy, Haskell, Julia, Clojure, Erlang, Pascal (`.pas`, `.pp`, `.dpr`, `.lpr`, `.inc`), shell (`.sh`, `.bash`, `.zsh`), PowerShell, SQL, TOML, INI e `.env`, Dockerfile, CMake, Diff, Protocol Buffers, SCSS, Sass, Less | Código com cores e numeração de linhas, somente leitura. Um arquivo HTML, CSS, JavaScript, JSON ou XML minificado ou numa só linha aparece **organizado** (indentado, um membro por linha): o botão **Formatar** da barra mostra como foi salvo, e Salvar Como grava sempre o arquivo como foi salvo. **Quebra de Linha** quebra as linhas longas (`Alt+Z`). As duas escolhas valem para todos os arquivos, ficam guardadas e também estão em Configurações. Um arquivo com mais de 2 MB aparece como foi salvo. |
 | Imagens | A imagem com uma **barra de ferramentas**: reduzir e ampliar, uma caixa (Ajustar, Ajustar à Largura, Ajustar à Página, 25 % a 400 % e mais), tamanho real (1:1), **Salvar Como…**. `Ctrl` e a roda ampliam em torno do ponteiro, `+` `-` `0` ampliam pelo teclado, e uma imagem ampliada pode ser arrastada. O zoom fica com a aba. |
 | PDFs | As páginas, uma após a outra, com texto selecionável, e uma **barra de ferramentas**: o mesmo zoom, página anterior e próxima, uma caixa para ir a uma página, **Salvar Como…**. Ainda não: links e formulários dentro do PDF, e senha de um PDF protegido (ele avisa, e pode ser salvo). |
@@ -134,7 +146,7 @@ conferindo, e a janela continua utilizável.
 - A senha nunca é guardada. A sessão e **Abrir Recente** lembram só o caminho do arquivo, então abrir de novo pede a senha.
 - O conteúdo fica na memória. **Salvar Como…**, **Salvar como PDF…**, **Imprimir…**, **Abrir com…** e extrair de um ZIP de um arquivo protegido o gravam **sem proteção**, então o visualizador pergunta antes.
 - Um arquivo com menos de 100 000 ou mais de 10 000 000 de rodadas da chave, ou de uma versão da proteção que este visualizador não conhece, é recusado, com o motivo.
-- **Atualizar** (quando oferecido) não abre arquivos protegidos.
+- **Atualizar…** não funciona num arquivo protegido, e diz isso: tire a senha antes (**Arquivo › Remover a senha…**) e atualize a cópia sem proteção.
 
 ### Colocando, trocando e tirando a senha
 
@@ -168,8 +180,43 @@ O PageKeep assina todo `.wsnp` que grava, com uma chave que fica no seu navegado
 - **Assinado por uma chave que este visualizador ainda não conhece**: a assinatura é boa (o manifesto não foi editado depois de assinado), mas qualquer pessoa pode criar uma chave. Se você sabe que
   é a sua (a Ajuda do PageKeep mostra a impressão digital da sua), escolha **Confiar neste assinante** em **Mostrar Metadados** e, se quiser, dê um nome a ela.
 - **Assinado por** um nome que você deu: uma chave em que você confia. **Deixar de confiar** desfaz.
+- **Atualizado aqui**: este visualizador assinou o arquivo neste computador quando [o atualizou](#atualizando-um-snapshot). Essa assinatura diz que a atualização foi feita aqui, **não** que a página é a que foi capturada:
+  ao lado você vê quem assinou o original, se alguém assinou.
 
 O desenho está em [`MANIFEST-SIGNING.md`](https://github.com/asantos43/wsnp-format/blob/main/MANIFEST-SIGNING.md) (em inglês).
+
+## Atualizando um snapshot
+
+Um `.wsnp` leva os scripts que fazem os carrosséis, abas e leitores de imagens dele funcionarem sem internet. Quando o PageKeep corrige ou melhora um deles, os arquivos que você já salvou continuam com o
+antigo. **Atualizar** faz uma cópia assinada do arquivo no layout mais novo, com os scripts que esta versão do visualizador traz, para usar fora dele (aberta em um navegador, por exemplo).
+Este visualizador não executa os scripts de um arquivo: a página aparece igual aqui antes e depois. O que muda aqui são as duas opções de um leitor de imagens, abaixo.
+
+Este visualizador não executa os scripts de um arquivo: ele tem os seus, então a página já funciona aqui antes de qualquer atualização. Atualizar serve ao próprio arquivo, quando aberto em outro lugar
+(descompactado em um navegador, por exemplo), e às duas opções de um leitor de imagens descritas abaixo, que este visualizador segue.
+
+- **Arquivo › Atualizar…** atualiza o snapshot na tela, também quando ele está em dia (para mudar as opções de um leitor de imagens). Nada sobre a página oferece isso sozinho: um script mais antigo não muda nada do que você vê aqui.
+- **Arquivo › Atualizar arquivos…** e **Arquivo › Atualizar pasta…** atualizam vários de uma vez: os `.wsnp` da própria pasta (não os de pastas dentro dela, e até 1000). Cada arquivo tem sua linha, com o que aconteceu; um que não pode ser atualizado não impede os outros.
+
+Antes de gravar qualquer coisa, você vê o que seria feito:
+
+- Para um arquivo com **leitor de imagens**, duas caixas, marcadas como o arquivo está: **Lê da direita para a esquerda** e **Clicar na metade esquerda volta** (num arquivo da direita para a esquerda, **Clicar na metade direita volta**).
+- Para um arquivo **sem assinatura**, ou assinado por uma chave em que você não confia, é preciso confirmar: a nova assinatura atesta apenas a atualização, não de onde a página veio.
+
+O que a atualização faz, arquivo por arquivo:
+
+1. Confere o arquivo inteiro. Um arquivo que **não é válido** (alterado depois de salvo, danificado ou com uma assinatura que não confere) é **recusado**, para nunca receber uma nova assinatura.
+2. Grava o novo arquivo ao lado do antigo. **A página e os arquivos capturados não mudam**, a não ser pelas opções que você marcou.
+3. Assina o novo arquivo com **a chave do próprio visualizador**, lê de volta e confere.
+4. Só então move o arquivo antigo para a **lixeira do sistema** e dá ao novo o nome dele. Nada é apagado para sempre. Se um passo falha, o arquivo antigo fica como estava e você é avisado do motivo; um disco ou uma pasta de rede sem lixeira é um desses casos.
+
+Não são atualizados, e o visualizador diz: arquivos não capturados pelo PageKeep, arquivos feitos por um PageKeep mais novo que o que o visualizador traz, um ZIP salvo pelo PageKeep (use **Salvar como .wsnp…** antes) ou o que foi convertido de um,
+arquivos protegidos por senha (tire a senha antes), arquivos com um aplicativo, e arquivos com um script que o visualizador não reconhece ou não conseguiria reproduzir.
+
+**A captura original continua no arquivo.** A primeira atualização guarda dentro dele, como estavam, o manifesto e a assinatura da captura (`_wsnp/original/`), e as atualizações seguintes guardam os mesmos.
+**Mostrar Metadados › Captura original** diz quando o arquivo foi atualizado, quem assinou o original e quantos dos arquivos dele continuam exatamente como capturados. Esse registro só responde por esses arquivos.
+
+**A chave do visualizador.** Ela é criada na primeira atualização, no seu computador, e a metade privada fica cifrada pelo sistema (o chaveiro no Linux, o Keychain no macOS, a DPAPI no Windows).
+Num Linux **sem chaveiro** a chave fica numa forma que outros programas seus conseguiriam ler, e eles poderiam assinar como este visualizador; o diálogo avisa. Outros computadores têm outras chaves, então um arquivo atualizado em um aparece no outro como assinado por uma chave desconhecida.
 
 ## Atalhos
 

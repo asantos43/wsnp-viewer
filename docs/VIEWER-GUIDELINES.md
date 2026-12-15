@@ -43,7 +43,8 @@ The interface, named **WSNP Viewer**, is as close to Visual Studio Code (its Dar
 - Read the files from the archive in memory, by its central directory; never unzip to disk.
 - Show the page in a sandboxed frame without `allow-same-origin` (or from an origin of its own),
   under a Content Security Policy that blocks every request leaving the snapshot, as in
-  `FORMAT.md` section 10: the snapshot's own offline scripts (`_wsnp/`) run, nothing else does.
+  `FORMAT.md` section 10: no script carried by a file runs: the viewer
+  gives pages the standard behaviours and the basic actions with its own code (`draft-santos-wsnp-format-01`, Section 7).
 - Serve each file with its `media_type` from the manifest.
 - The page must look and behave as it does unzipped: responsive, carousels, tabs, menus and
   galleries working.
@@ -51,7 +52,7 @@ The interface, named **WSNP Viewer**, is as close to Visual Studio Code (its Dar
 ## Snapshots with an application (`.wsnpx`)
 
 Supporting `.wsnpx` (`FORMAT.md` section 8) can come after `.wsnp`; until then the viewer says the
-file holds an application it cannot run yet. When it does support them:
+file is a `.wsnpx` that it cannot open yet. When it does support them:
 
 - Open a `.wsnpx` with its scripts off and a bar naming the application, what it does and what it
   asks for (its permissions and the sites it wants to contact), with **Enable** and **Keep off**.
@@ -100,6 +101,15 @@ and the integrity result (every file's SHA-256 checked: "intact" or which files 
   Who signed is the user's to trust: a key the viewer does not know is shown with its fingerprint and a button **Trust this signer**, with a name the user may give; a trusted key is named. A file with no signature
   (every file PageKeep wrote before it began to sign) opens, with a quiet "Not signed" in the status bar and in the metadata view: its metadata is not protected.
 
+## Upgrading a snapshot
+
+- What an upgrade is for: a signed copy of the file in the newest layout, with the offline scripts the viewer carries, for use elsewhere (the viewer runs no script of a file, so nothing changes on its own screen), and the right-to-left and click-sides options of an image reader. Nothing offers it unasked: no bar over the page.
+- **Upgrade…** (File menu), **Upgrade Files…** and **Upgrade Folder…**, with a line per file and what happened to it.
+- Only the offline scripts change, and the two options of an image reader when the user ticks or unticks them. The captured page and files are never rewritten.
+- A file that does not verify is refused: an altered file never gets a new signature. An unsigned file, or one signed by a key that is not trusted, needs the user to confirm that the new signature attests only the upgrade.
+- The old file goes to the system trash, and only after the new one is written and checked. Nothing is deleted for good.
+- The viewer's own signature is shown as **upgraded here**, with the original signer (or that there was none) beside it, and never as a trusted capture. The capture's manifest and signature stay inside the file.
+
 ## Files inside a snapshot
 
 - Open one from the tree, and it opens in a tab in the form that suits it: read-only source (JSON, HTML, CSS, JavaScript, text), a picture, a PDF, or a font sample.
@@ -133,6 +143,7 @@ The viewer is where snapshots are protected, never the extension:
   the password is wrong. Until then only "protected", the file name and the prompt are shown; the session and the recent
   list keep the path only; anything that would write the content out unprotected asks first (done).
 - A protected file can be saved again without a password (an explicit choice, with a confirmation: done).
+- An unlocked file is shown like any other: no script of the file runs, and the viewer's own behaviours and basic actions work on it. **Upgrade…** refuses a protected file and says to remove the password first.
 - The password is never stored, logged or sent anywhere.
 
 ## Converting and exporting

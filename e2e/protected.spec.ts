@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { richFiles } from '../fixtures/build.ts'
+import { actionFiles, behaviourFiles, MARK } from '../fixtures/behaviours.ts'
+import { richFiles, type FixtureFile } from '../fixtures/build.ts'
 import { writeProtectedWsnp } from '../fixtures/protect.ts'
 
 // End-to-end: opening a password-protected file (FORMAT.md section 9). Like every end-to-end test, this runs on the hidden virtual screen
@@ -154,4 +155,41 @@ test('Save As of the content of an unlocked file asks first, and writes nothing 
   await page.getByRole('menuitem', { name: /Save As/ }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Continue' }).click()
   await expect.poll(() => fs.existsSync(target)).toBe(true)
+})
+
+async function openUnlocked(files: FixtureFile[]) {
+  const file = path.join(dir, 'Locked.wsnp')
+  await writeProtectedWsnp(file, files, { password: PASSWORD, iterations: 100_000 }, { title: 'Subject' })
+  const page = await launch(file)
+  await type(page, PASSWORD)
+  const element = page.locator('iframe[title="Snapshot: Subject"]')
+  const frame = page.frameLocator('iframe[title="Snapshot: Subject"]')
+  await expect(frame.locator('body')).toBeVisible()
+  await expect.poll(() => frame.locator('body').evaluate(() => '__wsnpReader' in window)).toBe(true)
+  return { page, element, frame }
+}
+
+test('an unlocked file is shown like any other: no script of the file runs, and the viewer’s own behaviours and basic actions work', async () => {
+  const { element, frame } = await openUnlocked(behaviourFiles(MARK))
+  const ran = () => frame.locator('html').getAttribute('data-file-script')
+  await element.evaluate((el: HTMLIFrameElement) => void (el.src = new URL('tabs.html', el.src).href))
+  await expect.poll(() => frame.locator('body').evaluate(() => [location.pathname, document.readyState, '__wsnpReader' in window])).toEqual(['/tabs.html', 'complete', true])
+  // The page is given the policy that allows no script, and the tabs are the viewer's own.
+  await expect(frame.locator('#one')).toBeVisible()
+  await frame.getByRole('tab', { name: 'Two' }).click()
+  await expect(frame.locator('#two')).toBeVisible()
+  await expect(frame.locator('#one')).toBeHidden()
+  expect(await ran()).toBeNull()
+})
+
+test('the basic actions of an unlocked file work and none of its scripts runs', async () => {
+  const { page, frame } = await openUnlocked(actionFiles())
+  await frame.locator('#js-link').click()
+  await frame.locator('button', { hasText: /^A handler$/ }).click()
+  await page.waitForTimeout(500)
+  expect(await frame.locator('html').getAttribute('data-file-script')).toBeNull()
+  await frame.locator('button', { hasText: /^Details$/ }).click()
+  await expect(frame.locator('#more')).toBeVisible()
+  await frame.locator('button', { hasText: /^Details$/ }).click()
+  await expect(frame.locator('#more')).toBeHidden()
 })

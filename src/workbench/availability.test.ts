@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { svgView } from '@/state/setting.ts'
 import { snapshotInfo } from '@/test/fixtures.ts'
 import { empty, reduce, type Action, type Workspace } from '@/state/workspace.ts'
-import { canFind, canPrint, printRequestOf, zoomTargetOf } from './availability.ts'
+import { canFind, canPrint, printRequestOf, upgradeTargetOf, zoomTargetOf } from './availability.ts'
 
 const run = (...actions: Action[]): Workspace => actions.reduce(reduce, empty)
 const info = snapshotInfo('a', 'Alpha')
@@ -45,5 +45,16 @@ describe('an SVG shown as a picture', () => {
     svgView.set('code')
     expect(canFind(ws)).toBe(true)
     expect(printRequestOf(ws, () => 'source')).toMatchObject({ kind: 'text', text: 'source', name: 'mark.svg' })
+  })
+})
+
+describe('upgradeTargetOf: the snapshot "Upgrade…" acts on', () => {
+  it('is the snapshot of the tab on screen, whatever the tab shows, and none for a converted ZIP or without one', () => {
+    expect(upgradeTargetOf(page)).toBe('a')
+    expect(upgradeTargetOf(on('assets/styles/site.css'))).toBe('a')
+    expect(upgradeTargetOf(empty)).toBeUndefined()
+    expect(upgradeTargetOf(run({ type: 'open-settings' }))).toBeUndefined()
+    const converted = snapshotInfo('z', 'Zip', { converted: { tool: 'PageKeep', warnings: [], omitted: 0, unrecorded: [] } })
+    expect(upgradeTargetOf(run({ type: 'snapshot-opened', snapshot: converted }))).toBeUndefined()
   })
 })

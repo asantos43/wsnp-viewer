@@ -16,8 +16,9 @@ Inglês e português do Brasil, conforme o idioma do sistema. [English](README.m
 
 - **Abre arquivos `.wsnp`**, vários ao mesmo tempo, cada um na sua aba e no seu quadro isolado: com duplo clique, pelo seletor de arquivos (`Ctrl+O`),
   arrastando o arquivo para a janela ou por **Abrir Recente**. Uma segunda execução entrega o arquivo à janela que já está aberta.
-- **Mostra a página como era**, inclusive os scripts do formato (carrosséis, abas, menus), sob uma política rígida: nada que a página tente carregar da
-  internet sai do computador. Um link em que você clica abre no seu navegador padrão, nunca dentro da página.
+- **Mostra a página como era**, com os comportamentos registrados (carrosséis, abas, menus) executados pelo código do próprio visualizador: **nenhum
+  script que o arquivo traz é executado**, e nada que a página tente carregar da internet sai do computador. Um link que você clica abre no seu
+  navegador padrão, nunca dentro da página.
 - **Mostra o que há dentro**: os arquivos do snapshot em árvore. Código com cores, imagens com **barra de zoom**, **PDFs** com zoom e navegação de
   páginas, fontes, e **arquivos ZIP** como uma lista da qual se pode selecionar, **extrair** e **exibir** entrada por entrada. Um arquivo que não pode ser exibido (um documento,
   um vídeo) é oferecido com **Salvar Como…**.
@@ -28,7 +29,7 @@ Inglês e português do Brasil, conforme o idioma do sistema. [English](README.m
 - **Abre arquivos protegidos por senha** (`FORMAT.md` seção 9): pede a senha, decifra só na memória e diz com clareza quando a senha está errada. Nada da página aparece antes da senha,
   e a senha nunca é guardada. Tudo o que gravaria o conteúdo em disco (Salvar Como, extrair, imprimir) pergunta antes.
 - **Coloca, tira e troca a senha** (menu Arquivo, ou o menu de contexto de uma aba): o novo arquivo é gravado ao lado do antigo com pelo menos 600 000 rodadas de chave e sal e nonce novos, relido e conferido, e só então posto no lugar; o arquivo antigo só vai para a lixeira se você pedir. A senha é digitada duas vezes, com o aviso de que uma senha esquecida não pode ser recuperada. O visualizador não guarda cópia dela.
-- **Recusa em palavras simples**: "feito por uma versão mais nova", "contém um aplicativo que este visualizador ainda não executa", uma proteção que ele não conhece, nunca "arquivo quebrado".
+- **Recusa em palavras simples**: "feito por uma versão mais nova", "é um arquivo .wsnpx, que este visualizador ainda não abre", uma proteção que ele não conhece, nunca "arquivo quebrado".
 
 | | |
 | --- | --- |

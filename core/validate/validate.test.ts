@@ -108,7 +108,7 @@ describe('openWsnp: what the file is', () => {
     expect(await codes(target)).toEqual(['not-wsnp'])
   })
 
-  it('says a .wsnpx holds an application this viewer cannot run yet', async () => {
+  it('recognises a .wsnpx, which this viewer cannot open yet', async () => {
     const target = file()
     await writeZip(target, [{ name: 'mimetype', data: WSNPX_TYPE }, { name: 'manifest.json', data: '{}' }])
     expect(await codes(target)).toEqual(['application'])

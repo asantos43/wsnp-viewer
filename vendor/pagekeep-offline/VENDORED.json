@@ -1,0 +1,22 @@
+{
+  "repository": "https://github.com/asantos43/webpage-snapshot",
+  "path": "page-snapshot-extension/lib/offline",
+  "ref": "origin/main",
+  "commit": "0b89f658719f25948b79451bf3d785ad7b0a3d73",
+  "version": "1.8.2",
+  "files": {
+    "LICENSE": "d8d2562a7cb68ffdfe91fc66af1ed4a8a4e272aa4ab59bea7451ba34b9aba3d4",
+    "choices.js": "c146bfbb2b73122b5f3b19c79138325eb7233c1f3332a07abb51ec29300f870b",
+    "disclosure.js": "98b2145bd7f41b6aecf7d14473ea15576b0836ac2a0e2a8538bfbdfbf0f5184b",
+    "editors.js": "e793d374f144e10a3c5da34c2ecbe8408030044c7aa5f717c2374d3a4d2eca94",
+    "index.js": "eca23f2194f180299a8368048a421af32c72d1b12c66812d54a92a480dd03a04",
+    "lightbox.js": "88c86c96e42d15a4783aa5cfada613c3d6ed7bb055944687e3569ec3d34ecd10",
+    "modal.js": "3910cf258e863c606726206d609fb9ed5dd23e00a007e6ba535d0c486048f35f",
+    "pager.js": "4c89228e9d682710394a7e6c09b7e06fff886e228638c25d2730ede094544d00",
+    "sequence.js": "aa7bac573e8647b8ce38fd149a442a5e3355359ec1fa8764b9c90b4ccee14dc8",
+    "slider.js": "537cb2074d6c4e216ffb12a0d53ab68a972018fe74eaa2c5066c47fad1447045",
+    "splitter.js": "f301b9e82dc3c7a13d9a9c7128b03519129b3604ea0e1d456ddb4f7f34f7e9c1",
+    "tabs.js": "9e437dca3f3a44ff47fbb3e9cc58a75eb48a0e0e115b5c797f6ce4eb0522ce7e",
+    "toggles.js": "e0bb2ab89f06f4202ab4aa0a597857d04331c7d7c1be5d3dc109b109b4d98adb"
+  }
+}

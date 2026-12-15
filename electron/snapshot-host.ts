@@ -5,10 +5,13 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, webFrameMain, type IpcMainInvokeEvent, type Session, type WebContents, type WebFrameMain } from 'electron'
-import type { AppInfo, IntegrityEvent, OpenResult, OpenWithResult, PrintRequest, PrintResult, ProtectionRequest, ReadResult, RewriteResult, SaveResult, ZipList } from '../core/api.ts'
+import type { AppInfo, IntegrityEvent, OpenResult, OpenWithResult, PrintRequest, PrintResult, ProtectionRequest, ReadResult, RewriteResult, SaveResult, UpgradeRun, ZipList } from '../core/api.ts'
 import { openArchiveBuffer } from '../core/archive/reader.ts'
+import { wsnpFilesIn } from '../core/upgrade/session.ts'
+import type { UpgradeChoice, UpgradeListing } from '../core/upgrade/types.ts'
 import { extractSelection, type ExtractResult } from '../core/extract.ts'
 import { FRAME_SCRIPT } from '../core/frameScript.ts'
+import { readerScript } from '../core/reader/script.ts'
 import { BINARY_LIMIT, effectiveType, viewKind } from '../core/filekind.ts'
 import { imageDocument, textDocument } from '../core/printHtml.ts'
 import { rewrite } from '../core/protection/rewrite.ts'
@@ -22,6 +25,7 @@ import { pdfOf, printContents, usingHtml } from './print.ts'
 import { removeStaged, removeStagedSync, stageFile, sweepStaged } from '../core/stage.ts'
 import { SCHEME, SnapshotView } from './snapshot-view.ts'
 import { UI_ORIGIN } from './ui-protocol.ts'
+import { Upgrades } from './upgrades.ts'
 
 const WEB_LINK = /^(https?|mailto):/i
 /** The most text the interface may put on the clipboard at once. */
@@ -36,7 +40,13 @@ const MAX_PASSWORD = 1024
  * browser, and offers the interface what it may ask of the main process, over IPC that only the interface's own frame can use.
  */
 export class SnapshotHost {
-  readonly registry = new SnapshotRegistry({ generator: { name: 'WSNP Viewer', version: app.getVersion() } })
+  readonly registry = new SnapshotRegistry({ generator: { name: 'WSNP Viewer', version: app.getVersion() }, ownFingerprint: () => this.upgrades?.ownFingerprint() ?? Promise.resolve(undefined) })
+  /** Absent where no signing key has a place (the tests of the host). */
+  private readonly upgrades?: Upgrades
+  /** The snapshots closed by the upgrade that is running, so that their files are opened again. */
+  private released: { id: string; path: string }[] = []
+  /** Upgrades run one at a time: two of the same file must not cross. */
+  private upgrading: Promise<unknown> = Promise.resolve()
   /** Requests cancelled below the page, for the tests and the log. */
   readonly blocked: string[] = []
   private readonly integrity = new Map<string, AbortController>()
@@ -58,7 +68,8 @@ export class SnapshotHost {
   startup: Promise<unknown> = Promise.resolve()
   private readonly session: SessionStore
 
-  constructor(recent: RecentFiles, signers: SignerStore, session: SessionStore, openExternal: (url: string) => void = (url) => void shell.openExternal(url), trash: (file: string) => Promise<void> = (file) => shell.trashItem(file)) {
+  constructor(recent: RecentFiles, signers: SignerStore, session: SessionStore, openExternal: (url: string) => void = (url) => void shell.openExternal(url), signingKeyFile?: string, trash: (file: string) => Promise<void> = (file) => shell.trashItem(file)) {
+    if (signingKeyFile) this.upgrades = new Upgrades(signingKeyFile, (fingerprint) => signers.isTrusted(fingerprint), (file) => this.releaseFile(file))
     this.recent = recent
     this.signers = signers
     this.session = session
@@ -96,28 +107,70 @@ export class SnapshotHost {
     ses.setPermissionCheckHandler(() => false)
   }
 
+  /** The snapshot a frame is of: the one whose page it is, or is written in (`srcdoc`). */
+  private snapshotOf(frame: WebFrameMain | null | undefined): string | undefined {
+    for (let f = frame; f; f = f.parent) {
+      const id = /^wsnp:\/\/([^/]+)\//.exec(f.url)?.[1]
+      if (id) return id
+      if (!/^(about:(srcdoc|blank)([?#].*)?)?$/.test(f.url)) return undefined
+    }
+    return undefined
+  }
+
   /**
-   * Links. The window never leaves the interface, and a snapshot's frame never leaves its snapshot: a click on a web link
-   * goes to the default browser, anything else the page does on its own is dropped. The click is recognised by the frame's
-   * transient user activation (the `input-event` of a click inside an out-of-process frame does not reach the window).
+   * The reader's own script in a document of a snapshot (core/reader): the basic actions and the standard behaviours. It is put in as soon as the
+   * document is there, and once: the script itself looks for that. Nothing of the file runs (the policy refuses it).
+   */
+  private equip(frame: WebFrameMain | null | undefined): void {
+    try {
+      if (!frame || !/^(wsnp:\/\/|about:srcdoc)/.test(frame.url)) return
+      const snapshot = this.registry.get(this.snapshotOf(frame) ?? '')
+      if (!snapshot) return
+      const files = snapshot.archive.entries.map((e) => e.name).filter((name) => name.startsWith('_wsnp/'))
+      void frame.executeJavaScript(readerScript({ host: snapshot.id, files })).catch(() => undefined)
+    } catch {
+      // The frame went away while it was asked.
+    }
+  }
+
+  /**
+   * Links. The window never leaves the interface, and a snapshot's frame never leaves its snapshot: a web link the user clicks goes to the default
+   * browser, anything else the page does on its own is dropped. A web address is opened only when it is the one of the link the reader's script saw
+   * clicked (core/reader/clicks.js): a page that goes somewhere by itself, right after a click or not, opens nothing.
    */
   guardNavigation(win: BrowserWindow): void {
     const wc = win.webContents
     const clicked = (frame: WebFrameMain | null | undefined): Promise<boolean> => (frame ? frame.executeJavaScript('navigator.userActivation.isActive').then(Boolean, () => false) : Promise.resolve(false))
-    const handle = (url: string, event: Electron.Event | undefined, frame: WebFrameMain | null | undefined, isMainFrame: boolean) => {
+    const clickedLink = (frame: WebFrameMain | null | undefined): Promise<unknown> => (frame ? frame.executeJavaScript('window.__wsnpClicked?.()').catch(() => null) : Promise.resolve(null))
+    const handle = (url: string, event: Electron.Event | undefined, frame: WebFrameMain | null | undefined, initiator: WebFrameMain | null | undefined, isMainFrame: boolean) => {
       // (Only the window itself may go to the interface: a frame that asks for it is like any other stray navigation.)
       if (isMainFrame && url.startsWith(`${UI_ORIGIN}/`)) return
-      if (url.startsWith(`${SCHEME}://`)) return this.handleFileLink(win, url, event, frame, clicked)
+      if (url.startsWith(`${SCHEME}://`)) {
+        // A frame of one snapshot never becomes a page of another. The window itself (no parent) says where its frames go.
+        const from = initiator ?? frame
+        const home = from?.parent ? (this.snapshotOf(from) ?? this.snapshotOf(frame)) : undefined
+        if (home && new URL(url).hostname !== home) {
+          event?.preventDefault()
+          this.blocked.push(`navigation ${url}`)
+          return
+        }
+        return this.handleFileLink(win, url, event, frame, clicked)
+      }
       event?.preventDefault()
-      void (!isMainFrame && WEB_LINK.test(url) ? clicked(frame) : Promise.resolve(false)).then((yes) => {
-        if (yes) this.openExternal(url)
+      void (!isMainFrame && WEB_LINK.test(url) ? clickedLink(initiator ?? frame) : Promise.resolve(null)).then((link) => {
+        if (typeof link === 'string' && URL.canParse(link) && URL.canParse(url) && new URL(link).href === new URL(url).href) this.openExternal(url)
         else this.blocked.push(`navigation ${url}`)
       })
     }
+    // What a click does in a page of a snapshot (core/reader): as soon as each document is there, and again when it has loaded, in case the first was missed.
+    wc.on('frame-created', (_event, { frame }) => {
+      frame?.on('dom-ready', () => this.equip(frame))
+    })
     // The zoom keys and the wheel with Control held, in the page of a snapshot (another process): a small script posts them to the interface (core/frameScript.ts).
     wc.on('did-frame-finish-load', (_event, isMainFrame, processId, routingId) => {
       if (isMainFrame) return
       const frame = webFrameMain.fromId(processId, routingId)
+      this.equip(frame)
       if (frame?.url.startsWith(`${SCHEME}://`) && this.registry.has(new URL(frame.url).hostname)) void frame.executeJavaScript(FRAME_SCRIPT).catch(() => undefined)
     })
     // A right click in a snapshot's page is another process's event: the interface draws the menu, at the place the main process says.
@@ -127,10 +180,10 @@ export class SnapshotHost {
       const zoom = wc.getZoomFactor() || 1
       win.webContents.send('wsnp:page-context', { snapshotId: id, x: Math.round(params.x / zoom), y: Math.round(params.y / zoom), hasSelection: params.selectionText.length > 0 })
     })
-    wc.on('will-frame-navigate', (event) => handle(event.url, event, event.frame, event.isMainFrame))
-    wc.on('will-redirect', (event) => handle(event.url, event, event.frame, event.isMainFrame))
+    wc.on('will-frame-navigate', (event) => handle(event.url, event, event.frame, event.initiator, event.isMainFrame))
+    wc.on('will-redirect', (event) => handle(event.url, event, event.frame, event.initiator, event.isMainFrame))
     wc.setWindowOpenHandler(({ url }) => {
-      handle(url, undefined, null, false)
+      handle(url, undefined, null, null, false)
       return { action: 'deny' }
     })
   }
@@ -410,6 +463,63 @@ export class SnapshotHost {
     this.staged.clear()
   }
 
+  private async closeSnapshot(id: string): Promise<void> {
+    this.integrity.get(id)?.abort()
+    this.integrity.delete(id)
+    await this.registry.close(id)
+  }
+
+  /** Closes the snapshot that shows `file`, which is about to be replaced. */
+  private async releaseFile(file: string): Promise<void> {
+    const real = (name: string) => fs.promises.realpath(name).catch(() => name)
+    const target = await real(file)
+    for (const id of this.registry.ids) {
+      const snapshot = this.registry.get(id)
+      // A converted ZIP is read from its own temporary copy: replacing a file does not touch it.
+      if (!snapshot || snapshot.converted || (await real(snapshot.path)) !== target) continue
+      this.released.push({ id, path: snapshot.path })
+      await this.closeSnapshot(id)
+    }
+  }
+
+  private async planUpgrade(win: BrowserWindow, target: unknown): Promise<UpgradeListing | null> {
+    if (!this.upgrades) return null
+    if (target === 'files') {
+      const picked = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'WSNP snapshot', extensions: ['wsnp'] }] })
+      return picked.canceled ? null : this.upgrades.plan(picked.filePaths)
+    }
+    if (target === 'folder') {
+      const picked = await dialog.showOpenDialog(win, { properties: ['openDirectory'] })
+      if (picked.canceled) return null
+      const found = await wsnpFilesIn(picked.filePaths[0]).catch(() => ({ paths: [], truncated: false }))
+      return this.upgrades.plan(found.paths, found.truncated)
+    }
+    const id = (target as { snapshot?: unknown } | null)?.snapshot
+    const snapshot = typeof id === 'string' ? this.registry.get(id) : undefined
+    return snapshot ? this.upgrades.plan([snapshot.path]) : null
+  }
+
+  private runUpgrade(token: unknown, choice: unknown): Promise<UpgradeRun> {
+    const next = this.upgrading.then(async (): Promise<UpgradeRun> => {
+      const c = (choice ?? {}) as { acceptUntrusted?: unknown; options?: { rtl?: unknown; pictureSides?: unknown } }
+      if (!this.upgrades || typeof token !== 'string') return { outcome: { state: 'failed', step: 'changed' }, reopened: [] }
+      const options: UpgradeChoice['options'] = {
+        ...(typeof c.options?.rtl === 'boolean' ? { rtl: c.options.rtl } : {}),
+        ...(typeof c.options?.pictureSides === 'boolean' ? { pictureSides: c.options.pictureSides } : {}),
+      }
+      this.released = []
+      const outcome = await this.upgrades.run(token, { acceptUntrusted: c.acceptUntrusted === true, options })
+      const reopened: UpgradeRun['reopened'] = []
+      for (const closed of this.released.splice(0)) {
+        const [result] = await this.openPaths([closed.path])
+        reopened.push({ old: closed.id, result })
+      }
+      return { outcome, reopened }
+    })
+    this.upgrading = next.catch(() => undefined)
+    return next
+  }
+
   /** At start: the copies an earlier session left (a crash), a day old or more. */
   sweepOldCopies(): Promise<number> {
     return sweepStaged(os.tmpdir(), 24 * 3_600_000)
@@ -466,11 +576,10 @@ export class SnapshotHost {
     })
     handle('wsnp:open-paths', (_win, paths: unknown) => (isPaths(paths) ? this.openPaths(paths) : []))
     handle('wsnp:close', async (_win, id: unknown) => {
-      if (typeof id !== 'string') return
-      this.integrity.get(id)?.abort()
-      this.integrity.delete(id)
-      await this.registry.close(id)
+      if (typeof id === 'string') await this.closeSnapshot(id)
     })
+    handle('wsnp:upgrade-plan', (win, target: unknown) => this.planUpgrade(win, target))
+    handle('wsnp:upgrade-run', (_win, token: unknown, choice: unknown) => this.runUpgrade(token, choice))
     handle('wsnp:read-file', async (_win, id: unknown, name: unknown): Promise<ReadResult> => {
       if (typeof id !== 'string' || typeof name !== 'string') return { error: 'no-file' }
       const read = await this.registry.read(id, name, BINARY_LIMIT)

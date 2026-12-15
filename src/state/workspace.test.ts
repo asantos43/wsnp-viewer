@@ -1,6 +1,6 @@
 import type { SnapshotInfo } from '@core/snapshots.ts'
 import { describe, expect, it } from 'vitest'
-import { empty, fileKey, invalidProblems, isHeldBack, isSnapshotTab, metadataKey, reduce, released, snapshotKey, type Action, type Workspace } from './workspace.ts'
+import { empty, fileKey, invalidProblems, isHeldBack, isSnapshotTab, metadataKey, reduce, rekeyed, released, snapshotKey, type Action, type Workspace } from './workspace.ts'
 
 const snap = (id: string, signature: SnapshotInfo['signature'] = { state: 'unsigned' }): SnapshotInfo => ({ id, path: `/${id}.wsnp`, manifest: { title: id } as SnapshotInfo['manifest'], files: [], signature })
 const run = (actions: Action[], from: Workspace = empty): Workspace => actions.reduce(reduce, from)
@@ -228,5 +228,31 @@ describe('the settings tab', () => {
     expect(keys(ws)).toEqual(['s:a'])
     expect(ws.selected).toBe('a')
     expect(ws.active).toBe('s:a')
+  })
+})
+
+describe('a snapshot replaced by its upgraded file', () => {
+  const replaced = (oldId: string, id: string): Action => ({ type: 'snapshot-replaced', oldId, snapshot: snap(id) })
+
+  it('keeps its tabs, in their places, with the new id', () => {
+    const before = run([...open('a', 'b'), file('a', 'x.css', true), { type: 'activate', key: 's:a' }])
+    const ws = reduce(before, replaced('a', 'c'))
+    expect(keys(ws)).toEqual(keys(before).map((key) => rekeyed(key, 'a', 'c')))
+    expect(ws.active).toBe('s:c')
+    expect(ws.selected).toBe('c')
+    expect(ws.recent).not.toContain('s:a')
+    expect(Object.keys(ws.snapshots).sort()).toEqual(['b', 'c'])
+    // The other snapshot keeps its place among them, so its frame stays where it is.
+    expect(Object.keys(ws.snapshots)[0]).toBe('b')
+    expect(released(before, ws)).toEqual(['a'])
+  })
+
+  it('rekeys only the keys of that snapshot', () => {
+    expect([rekeyed('s:a', 'a', 'c'), rekeyed('m:a', 'a', 'c'), rekeyed('f:a:s:a', 'a', 'c'), rekeyed('f:b:x', 'a', 'c'), rekeyed('settings', 'a', 'c')]).toEqual(['s:c', 'm:c', 'f:c:s:a', 'f:b:x', 'settings'])
+  })
+
+  it('does nothing for a snapshot that is not open', () => {
+    const before = run(open('a'))
+    expect(reduce(before, replaced('z', 'c'))).toBe(before)
   })
 })

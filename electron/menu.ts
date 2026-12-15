@@ -16,6 +16,10 @@ export function installMenu(send: (command: string) => void): void {
       submenu: [
         { label: 'Open File…', accelerator: 'Cmd+O', click: () => send('openFile') },
         { type: 'separator' },
+        { label: 'Upgrade…', click: () => send('upgrade') },
+        { label: 'Upgrade Files…', click: () => send('upgradeFiles') },
+        { label: 'Upgrade Folder…', click: () => send('upgradeFolder') },
+        { type: 'separator' },
         { label: 'Save as .wsnp…', click: () => send('saveAsWsnp') },
         { label: 'Save as PDF…', click: () => send('savePdf') },
         { type: 'separator' },

@@ -6,7 +6,7 @@ import { useI18n } from '@/i18n/context.tsx'
 import { formatBytes, formatDate } from '@/lib/format.ts'
 import type { IntegrityState } from '@/state/workspace.ts'
 import { IntegrityPanel } from '@/workbench/IntegrityPanel.tsx'
-import { describeSignature, type Signers } from '@/workbench/signature.ts'
+import { describeOriginalSigner, describeSignature, type Signers } from '@/workbench/signature.ts'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -37,9 +37,14 @@ function Rows({ rows }: { rows: [string, ReactNode][] }) {
 export function MetadataView({ snapshot, integrity, signers, onOpenExternal, onOpenManifest, onCopy, onOpenFile, onTrust, onForget }: { snapshot: SnapshotInfo; integrity: IntegrityState | undefined; signers: Signers; onOpenExternal: (url: string) => void; onOpenManifest: () => void; onCopy: (text: string) => void; onOpenFile: (path: string) => void; onTrust: (fingerprint: string, name?: string) => void; onForget: (fingerprint: string) => void }) {
   const { t, language } = useI18n()
   const [name, setName] = useState('')
-  const sig = describeSignature(t, snapshot.signature, signers)
+  const sig = describeSignature(t, snapshot.signature, signers, snapshot)
+  const origin = snapshot.origin
+  // The count compares what the manifests list: it is only true of the files once their bytes are checked.
+  const checked = integrity?.state === 'done' && !integrity.report.problems.length
   const signed = snapshot.signature.state === 'valid' ? snapshot.signature : undefined
   const m = snapshot.manifest
+  // What an upgrade wrote about itself (not part of the format: read with care).
+  const upgrade = (m as { upgrade?: { at?: unknown; scripts?: { version?: unknown; commit?: unknown } } }).upgrade
   const bytes = snapshot.files.reduce((sum, f) => sum + f.size, 0)
   const page = m.pages[0]
   const link = (url: string) => (
@@ -120,6 +125,19 @@ export function MetadataView({ snapshot, integrity, signers, onOpenExternal, onO
             ]}
           />
         </Section>
+
+        {origin ? (
+          <Section title={t('metadata.origin')}>
+            <Rows
+              rows={[
+                ...(typeof upgrade?.at === 'string' ? ([[t('origin.upgraded'), t('origin.upgradedBy', { date: formatDate(upgrade.at, language), tool: `${m.generator.name} ${m.generator.version}` })]] as [string, ReactNode][]) : []),
+                ...(typeof upgrade?.scripts?.version === 'string' ? ([[t('origin.scripts'), `PageKeep ${upgrade.scripts.version}${typeof upgrade.scripts.commit === 'string' ? ` (${upgrade.scripts.commit.slice(0, 7)})` : ''}`]] as [string, ReactNode][]) : []),
+                [t('origin.signer'), describeOriginalSigner(t, origin, signers).text],
+                [t('origin.files'), origin.unreadable ? t('origin.unreadable') : checked ? t('origin.matching', { matching: origin.matching, total: origin.total }) : t('origin.pending')],
+              ]}
+            />
+          </Section>
+        ) : null}
 
         <Section title={t('metadata.identification')}>
           <Rows

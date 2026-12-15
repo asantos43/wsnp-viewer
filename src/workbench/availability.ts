@@ -74,3 +74,10 @@ export function protectionOf(ws: Workspace, snapshotId?: string): { canProtect: 
   const usable = Boolean(info && !info.converted)
   return { canProtect: usable && !info?.protected, canUnprotect: usable && Boolean(info?.protected) }
 }
+
+/** The snapshot of the tab on screen is a file of its own, not a converted ZIP: the one "Upgrade…" acts on. */
+export function upgradeTargetOf(ws: Workspace): string | undefined {
+  const tab = activeTabOf(ws)
+  const snapshot = tab && ws.snapshots[tab.snapshotId]
+  return snapshot && !snapshot.converted ? snapshot.id : undefined
+}

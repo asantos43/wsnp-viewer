@@ -63,9 +63,8 @@ export const convert: Experiment = async (r, ctx) => {
 }
 
 async function syntheticChecks(r: Recorder, view: SnapshotView, label: string, manifest: Record<string, unknown>, file: string): Promise<void> {
-  r.check(`${label}: the offline script (moved out of the page) runs`, (await js(view, 'document.documentElement.dataset.offline')) === 'ready')
-  await js(view, "document.getElementById('next').click()")
-  r.check(`${label}: the page works (Next shows Item 2)`, (await js(view, "document.getElementById('item').textContent")) === 'Item 2')
+  // (This view has no reader's script, which the interface's frames have: the page is as it was recorded.)
+  r.check(`${label}: the offline script (moved out of the page into a file) does not run`, (await js(view, 'document.documentElement.dataset.offline')) === undefined)
   r.check(`${label}: the stylesheet, its font and import were moved and still resolve`, (await js(view, "getComputedStyle(document.getElementById('item')).color")) === 'rgb(0, 128, 128)')
   // Not `naturalWidth`: for an <img srcset> it can read 0 while the picture is fine (the candidate chosen at
   // another pixel ratio), so the picture itself is measured.

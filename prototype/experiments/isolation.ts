@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { networkProbeFiles, sampleFiles, writeWsnp } from '../../fixtures/build.ts'
+import { networkProbeFiles, networkProbeScript, sampleFiles, writeWsnp } from '../../fixtures/build.ts'
 import { SnapshotView } from '../../electron/snapshot-view.ts'
 import { delay, startProbeServer, type Experiment } from '../harness.ts'
 
@@ -17,7 +17,10 @@ export const isolation: Experiment = async (r, ctx) => {
     const probe = await open(probeFile)
     opened.push(probe)
     await delay(1500)
-    r.check('the probe page loaded and its own script ran', (await js(probe, 'document.documentElement.dataset.probe')) === 'ran')
+    r.check('the probe page loaded, and its own script did not run', (await js(probe, 'document.documentElement.dataset.probe')) === undefined)
+    // The same attempts, made from outside: what the policy does with a page that had a way to run them.
+    await js(probe, networkProbeScript(server.origin))
+    await delay(1500)
     r.check('no request reached the server on this computer', server.hits.length === 0, server.hits)
     r.metric('probeStoppedByPolicy', probe.console.filter((line) => /Content Security Policy/.test(line)).length)
     r.note(`with the policy, ${probe.console.filter((line) => /Content Security Policy/.test(line)).length} attempts were stopped by it before any request was made`)
@@ -52,9 +55,7 @@ export const isolation: Experiment = async (r, ctx) => {
     opened.push(a, b)
     r.check('the page loaded without a failed load', a.failedLoads.length === 0, a.failedLoads)
     const loadedLogs = { a: a.console.length }
-    r.check('its _wsnp script runs under the policy', (await js(a, 'document.documentElement.dataset.offline')) === 'ready')
-    await js(a, "document.getElementById('next').click()")
-    r.check('the script keeps working (Next shows Item 2)', (await js(a, "document.getElementById('item').textContent")) === 'Item 2')
+    r.check('its _wsnp script does not run', (await js(a, 'document.documentElement.dataset.offline')) === undefined)
     r.check('the stylesheet and the picture are served from the archive', (await js(a, "getComputedStyle(document.getElementById('item')).color")) === 'rgb(0, 128, 128)' && (await js(a, "createImageBitmap(document.getElementById('logo')).then((b) => b.width, () => 0)")) === 1)
     r.check('the policy stops an inline script', (await js(a, "(() => { const s = document.createElement('script'); s.textContent = 'window.__inline = 1'; document.head.append(s); return window.__inline === undefined })()")) === true)
     r.check('the policy stops eval', (await js(a, "(() => { try { eval('1'); return 'allowed' } catch (e) { return e.name } })()")) === 'EvalError')
@@ -69,15 +70,13 @@ export const isolation: Experiment = async (r, ctx) => {
     opened.push(boxed)
     const boxedLogs = boxed.console.length
     r.check('sandbox directive: the page has an opaque origin', (await js(boxed, 'window.origin')) === 'null')
-    r.check('sandbox directive: the script still runs', (await js(boxed, 'document.documentElement.dataset.offline')) === 'ready')
-    await js(boxed, "document.getElementById('next').click()")
-    r.check('sandbox directive: the page still works (Next shows Item 2)', (await js(boxed, "document.getElementById('item').textContent")) === 'Item 2')
+    r.check('sandbox directive: the script does not run either', (await js(boxed, 'document.documentElement.dataset.offline')) === undefined)
     r.check('sandbox directive: a font is read across origins (CORS header)', (await js(boxed, "fetch('assets/fonts/f.woff2').then((x) => x.status, (e) => String(e))")) === 200)
     r.check('sandbox directive: storage is refused', (await js(boxed, "(() => { try { localStorage.length; return 'allowed' } catch (e) { return e.name } })()")) === 'SecurityError')
     r.check('sandbox directive: a request to another snapshot is still cancelled', (await js(boxed, `fetch('${b.origin}/index.html').then((x) => x.status, () => 'blocked')`)) === 'blocked')
     r.check('sandbox directive: nothing cancelled for a normal page', boxed.blocked.length === 0, boxed.blocked)
-    const violations = a.console.slice(0, loadedLogs.a).concat(boxed.console.slice(0, boxedLogs)).filter((line) => /Content Security Policy|Refused to/.test(line))
-    r.check('loading a normal page logs no policy violation (the ones later are the deliberate attempts)', violations.length === 0, violations)
+    const violations = a.console.slice(0, loadedLogs.a).concat(boxed.console.slice(0, boxedLogs)).filter((line) => /Content Security Policy|Refused to/.test(line) && !line.includes('_wsnp/offline.js'))
+    r.check('loading a normal page logs no policy violation but the refusal of its script (the ones later are the deliberate attempts)', violations.length === 0, violations)
     r.check('the probe server was never reached, over the whole experiment', server.hits.length === 0, server.hits)
   } finally {
     await Promise.all(opened.map((v) => v.close().catch(() => {})))

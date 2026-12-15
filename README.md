@@ -16,8 +16,8 @@ English and Brazilian Portuguese, following the system language. [Português do 
 
 - **Opens `.wsnp` files**, several at once, each in its own tab and its own isolated frame: with a double click, the file picker (`Ctrl+O`),
   dragging a file onto the window, or **Open Recent**. A second launch hands its file to the window that is already open.
-- **Shows the page as it was**, scripts of the format included (carousels, tabs, menus), under a strict policy: nothing the page tries to load
-  from the internet ever leaves the computer. A link you click opens in your default browser, never inside the page.
+- **Shows the page as it was**, with its recorded behaviours (carousels, tabs, menus) run by the viewer's own code: **no script a file carries ever
+  runs**, and nothing the page tries to load from the internet ever leaves the computer. A link you click opens in your default browser, never inside the page.
 - **Shows what is inside**: the files of the snapshot as a tree. Source with colours, pictures with a **zoom toolbar**, **PDFs** with zoom and page
   navigation, fonts, and **ZIP files** as a list you can select from, **extract** and **view** entry by entry. A file that cannot be shown (a document, a video) is offered
   with **Save As…**.
@@ -28,7 +28,7 @@ English and Brazilian Portuguese, following the system language. [Português do 
 - **Opens password-protected files** (`FORMAT.md` section 9): it asks for the password, decrypts in memory only, and says plainly when the password is wrong. Nothing of the
   page is shown before the password, and the password is never stored. Anything that would write the content to disk (Save As, extract, print) asks first.
 - **Adds, removes and changes a password** (File menu, or the context menu of a tab): the new file is written beside the old one with at least 600 000 key rounds and a fresh salt and nonce, read back and checked, and only then put in place; the old file goes to the trash only if you ask. The password is typed twice, with a warning that a forgotten one cannot be recovered. The viewer keeps no copy.
-- **Refuses in plain words**: "made by a newer version", "contains an application this viewer cannot run yet", a protection it does not know, never "broken file".
+- **Refuses in plain words**: "made by a newer version", "a .wsnpx file, which this viewer cannot open yet", a protection it does not know, never "broken file".
 
 | | |
 | --- | --- |

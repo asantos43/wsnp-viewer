@@ -3,8 +3,8 @@ import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
-import { webRtcFiles, writeWsnp, type WebRtcTargets } from '../fixtures/build.ts'
+import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { webRtcFiles, webRtcScript, writeWsnp, type WebRtcTargets } from '../fixtures/build.ts'
 
 // End-to-end: WebRTC is not a request, so neither the policy of a page nor the session's filter sees it. Nothing of it may leave.
 const noSandbox = process.env.CI && process.platform === 'linux' ? ['--no-sandbox'] : []
@@ -43,6 +43,16 @@ async function listeners(): Promise<{ to: WebRtcTargets; heard: Record<keyof Web
 
 const nothing = { stun: 0, turn: 0, peerUdp: 0, peerTcp: 0 }
 
+// The viewer runs no script of a file, so the test makes the calls in the page itself, as a page that had a way to run one would.
+async function call(page: Page, title: string, script: string): Promise<void> {
+  const frame = page.frameLocator(`iframe[title="Snapshot: ${title}"]`)
+  await expect(frame.frameLocator('#inner').locator('#p')).toHaveText('waiting')
+  await expect(frame.locator('#p')).toHaveText('waiting')
+  const top = (await (await page.locator(`iframe[title="Snapshot: ${title}"]`).elementHandle())!.contentFrame())!
+  await expect.poll(() => top.childFrames().length).toBe(1)
+  for (const each of [top, ...top.childFrames()]) await each.evaluate(script)
+}
+
 test('a page that uses WebRTC reaches no server, in a tab, in its frames and in the view that prints it', async () => {
   const shown = await listeners()
   const printing = await listeners()
@@ -53,14 +63,26 @@ test('a page that uses WebRTC reaches no server, in a tab, in its frames and in 
   app = await electron.launch({ args: ['.', `--user-data-dir=${path.join(dir, 'profile')}`, ...noSandbox, file], env: { ...(process.env as Record<string, string>), WSNP_PRINT_TO: printed } })
   const page = await app.firstWindow()
   const frame = page.frameLocator('iframe[title="Snapshot: Calls"]')
+  await call(page, 'Calls', webRtcScript(printing.to, shown.to))
   await expect(frame.locator('#p')).toHaveText('asked')
   await expect(frame.frameLocator('#inner').locator('#p')).toHaveText('asked')
   // (Nothing says when a packet that is not coming has not come: the first ones go out within a moment of being asked for.)
   await page.waitForTimeout(3000)
   expect(shown.heard).toEqual(nothing)
 
+  // The view that prints is another one: the calls are made there too, in each of its frames, as they load.
+  await app.evaluate(({ app: electronApp, webFrameMain }, script) => {
+    const counted = globalThis as unknown as { calls: number }
+    counted.calls = 0
+    electronApp.on('web-contents-created', (_e, contents) => {
+      contents.on('did-frame-finish-load', (_event, _isMain, processId, routingId) => {
+        void webFrameMain.fromId(processId, routingId)?.executeJavaScript(`${script}\n1`).then(() => void (counted.calls += 1))
+      })
+    })
+  }, webRtcScript(printing.to, shown.to))
   await page.getByRole('navigation', { name: 'Activity Bar' }).getByRole('button', { name: 'Print…' }).click()
   await expect.poll(() => fs.existsSync(printed)).toBe(true)
+  expect(await app.evaluate(() => (globalThis as unknown as { calls: number }).calls)).toBeGreaterThan(0)
   await page.waitForTimeout(3000)
   expect(printing.heard).toEqual(nothing)
   expect(shown.heard).toEqual(nothing)
@@ -76,6 +98,7 @@ test('nor is the name of a server looked up, which would itself carry words out'
 
   app = await electron.launch({ args: ['.', `--user-data-dir=${path.join(dir, 'profile')}`, `--log-net-log=${log}`, '--net-log-capture-mode=Everything', ...noSandbox, file] })
   const page = await app.firstWindow()
+  await call(page, 'Names', webRtcScript(to, to))
   await expect(page.frameLocator('iframe[title="Snapshot: Names"]').locator('#p')).toHaveText('asked')
   await page.waitForTimeout(3000)
   // (The log is complete once the application has gone.)

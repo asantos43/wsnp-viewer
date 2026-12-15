@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { AppInfo, ExtractResult, IntegrityEvent, OpenResult, OpenWithResult, PrintResult, RewriteResult, SaveResult, WsnpApi, ZipList } from '../core/api.ts'
+import type { AppInfo, ExtractResult, IntegrityEvent, OpenResult, OpenWithResult, PrintResult, RewriteResult, SaveResult, UpgradeRun, WsnpApi, ZipList } from '../core/api.ts'
+import type { UpgradeListing } from '../core/upgrade/types.ts'
 
 /** What the interface may ask of the main process: nothing else crosses the boundary (core/api.ts). */
 const on = <T>(channel: string, listener: (value: T) => void) => {
@@ -43,6 +44,10 @@ const api: WsnpApi = {
   print: (request, confirmed) => ipcRenderer.invoke('wsnp:print', request, confirmed) as Promise<PrintResult>,
   savePdf: (request, confirmed) => ipcRenderer.invoke('wsnp:save-pdf', request, confirmed) as Promise<SaveResult>,
   saveConverted: (id) => ipcRenderer.invoke('wsnp:save-converted', id) as Promise<SaveResult>,
+  upgrade: {
+    plan: (target) => ipcRenderer.invoke('wsnp:upgrade-plan', target) as Promise<UpgradeListing | null>,
+    run: (token, choice) => ipcRenderer.invoke('wsnp:upgrade-run', token, choice) as Promise<UpgradeRun>,
+  },
   openWith: (id, path, confirmed) => ipcRenderer.invoke('wsnp:open-with', id, path, confirmed) as Promise<OpenWithResult>,
   openWithApp: (token, appId, always) => ipcRenderer.invoke('wsnp:open-with-app', token, appId, always) as Promise<OpenWithResult>,
   openWithCancel: (token) => ipcRenderer.invoke('wsnp:open-with-cancel', token) as Promise<void>,
