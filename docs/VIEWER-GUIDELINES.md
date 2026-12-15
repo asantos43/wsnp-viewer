@@ -100,6 +100,14 @@ and the integrity result (every file's SHA-256 checked: "intact" or which files 
   Who signed is the user's to trust: a key the viewer does not know is shown with its fingerprint and a button **Trust this signer**, with a name the user may give; a trusted key is named. A file with no signature
   (every file PageKeep wrote before it began to sign) opens, with a quiet "Not signed" in the status bar and in the metadata view: its metadata is not protected.
 
+## Upgrading a snapshot
+
+- **Upgrade…** (File menu; a bar over the page when the snapshot's offline scripts are older than the viewer's), **Upgrade Files…** and **Upgrade Folder…**, with a line per file and what happened to it.
+- Only the offline scripts change, and the two options of an image reader when the user ticks or unticks them. The captured page and files are never rewritten.
+- A file that does not verify is refused: an altered file never gets a new signature. An unsigned file, or one signed by a key that is not trusted, needs the user to confirm that the new signature attests only the upgrade.
+- The old file goes to the system trash, and only after the new one is written and checked. Nothing is deleted for good.
+- The viewer's own signature is shown as **upgraded here**, with the original signer (or that there was none) beside it, and never as a trusted capture. The capture's manifest and signature stay inside the file.
+
 ## Files inside a snapshot
 
 - Open one from the tree, and it opens in a tab in the form that suits it: read-only source (JSON, HTML, CSS, JavaScript, text), a picture, a PDF, or a font sample.

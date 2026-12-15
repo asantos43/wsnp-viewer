@@ -421,6 +421,7 @@ export const ptBR: Record<MessageKey, string> = {
   'upgrade.signer.unsigned': 'Sem assinatura.',
   'upgrade.rtl': 'Lê da direita para a esquerda',
   'upgrade.sides': 'Clicar na metade esquerda volta',
+  'upgrade.sidesRtl': 'Clicar na metade direita volta',
   'upgrade.consent': 'Atualizar arquivos sem assinatura ou assinados por uma chave em que não confio. A nova assinatura atesta apenas a atualização, não de onde a página veio.',
   'upgrade.cancel': 'Cancelar',
   'upgrade.start': 'Atualizar',

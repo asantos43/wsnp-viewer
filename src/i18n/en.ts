@@ -419,6 +419,7 @@ export const en = {
   'upgrade.signer.unsigned': 'Not signed.',
   'upgrade.rtl': 'Reads right to left',
   'upgrade.sides': 'Clicking the left half goes back',
+  'upgrade.sidesRtl': 'Clicking the right half goes back',
   'upgrade.consent': 'Upgrade files that are unsigned or signed by a key I do not trust. The new signature attests only the upgrade, not where the page came from.',
   'upgrade.cancel': 'Cancel',
   'upgrade.start': 'Upgrade',

@@ -148,8 +148,39 @@ PageKeep signs every `.wsnp` it writes with a key that stays in your browser. Th
 - **Signed by a key this viewer does not know yet**: the signature is good (the manifest was not edited after signing), but anyone can make a key. If you know it is yours
   (PageKeep's Help shows the fingerprint of yours), choose **Trust this signer** in **Show Metadata** and, if you like, give it a name.
 - **Signed by** a name you gave: a key you trust. **Stop trusting** undoes it.
+- **Upgraded here**: this viewer signed the file on this computer when it [upgraded it](#upgrading-a-snapshot). That signature says the upgrade was done here, **not** that the page is what was captured:
+  beside it you see who signed the original, if anyone.
 
 The design is in [`MANIFEST-SIGNING.md`](https://github.com/asantos43/wsnp-format/blob/main/MANIFEST-SIGNING.md).
+
+## Upgrading a snapshot
+
+A `.wsnp` carries the scripts that make its carousels, tabs and image readers work offline. When PageKeep fixes or improves one of them, the files you already saved keep the old
+one. An **upgrade** replaces those scripts with the ones this version of the viewer carries.
+
+- When a snapshot on screen has older scripts, a bar over the page says so; choose **Upgrade…** there. **File › Upgrade…** does the same for the snapshot on screen, also when it is up to date (to change the options of an image reader).
+- **File › Upgrade Files…** and **File › Upgrade Folder…** upgrade several at once: a folder's own `.wsnp` files (not those of folders inside it, and up to 1000). Each file has its line, with what happened to it; one that cannot be upgraded does not stop the others.
+
+Before anything is written, you see what would be done:
+
+- For a file with an **image reader**, two boxes, ticked as the file is now: **Reads right to left**, and **Clicking the left half goes back** (in a right-to-left file it reads **Clicking the right half goes back**).
+- For a file that is **not signed**, or signed by a key you have not trusted, you have to confirm: the new signature attests only the upgrade, not where the page came from.
+
+What an upgrade does, file by file:
+
+1. It checks the whole file. A file that is **not valid** (changed after it was saved, damaged, or with a signature that does not check) is **refused**, so that it never gets a new signature.
+2. It writes the new file beside the old one. **The captured page and files are not changed**, apart from the options you ticked.
+3. It signs the new file with **this viewer's own key**, reads it back and checks it.
+4. Only then it moves the old file to your **system trash** and gives the new one its name. Nothing is ever deleted for good. If a step fails, the old file stays as it was and you are told why; a drive or a network folder with no trash is one of those cases.
+
+Not upgraded, and said so: files not captured by PageKeep, files made by a newer PageKeep than the viewer carries, a ZIP saved by PageKeep (use **Save as .wsnp…** first) or what was converted from one,
+password-protected files (this version cannot open them), files with an application, and files with a script the viewer does not recognise or would not be able to reproduce.
+
+**The original capture stays in the file.** The first upgrade keeps the capture's manifest and its signature, as they were, inside the file (`_wsnp/original/`), and later upgrades keep the same ones.
+**Show Metadata › Original capture** says when the file was upgraded, who signed the original and how many of its files are still exactly as captured. That record vouches only for those files.
+
+**The viewer's key.** It is made the first time you upgrade, on your computer, and its private half is kept encrypted by the system (the keyring on Linux, the Keychain on macOS, DPAPI on Windows).
+On a Linux system **without a keyring** the key is kept in a form other programs of yours could read, and they could sign as this viewer; the dialog warns you. Other computers have other keys, so a file upgraded on one shows on another as signed by a key it does not know.
 
 ## Shortcuts
 

@@ -50,8 +50,10 @@ describe('UpgradeDialog', () => {
     const { run } = show(listing([reader, ready('page.wsnp', { signer: 'own' })]))
     expect(row('page.wsnp').queryByRole('checkbox')).toBeNull()
     expect(box(/right to left/i).checked).toBe(true)
-    expect(box(/left half/i).checked).toBe(false)
-    fireEvent.click(box(/left half/i))
+    expect(box(/right half/i).checked).toBe(false)
+    // Right to left, the halves are mirrored: the box says the side that goes back in this file.
+    expect(screen.queryByRole('checkbox', { name: /left half/i })).toBeNull()
+    fireEvent.click(box(/right half/i))
     await start()
     expect(run.mock.calls[0]).toEqual(['manga.wsnp', { acceptUntrusted: false, options: { rtl: true, pictureSides: true } }])
   })

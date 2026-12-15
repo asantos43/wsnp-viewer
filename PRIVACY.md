@@ -28,15 +28,19 @@ In the application's own folder (`~/.config/wsnp-viewer` on Linux, `%APPDATA%\ws
 | The paths of the snapshots and files that are open (only their names, never their contents) | `session.json` | to open them again at the next start (**Settings ▸ Reopen the files that were open**; off, nothing is kept) |
 | The paths of the files you opened lately (up to 10) | `recent-files.json` | **Open Recent**. **Clear Recently Opened** empties it |
 | The signers you chose to trust: the fingerprint of a signing key and the name you gave it | `trusted-signers.json` | to tell a key you know from one you do not (see [`MANIFEST-SIGNING.md`](https://github.com/asantos43/wsnp-format/blob/main/MANIFEST-SIGNING.md)). **Stop trusting** removes one |
+| The viewer's own signing key: a public key, and the private half encrypted by your system (the keyring, the Keychain or DPAPI) | `signing-key.json` | to sign the files you upgrade. Made the first time you upgrade one. On Linux without a keyring the private half is only obscured: other programs of yours could read it |
 | The files Chromium keeps for any window (caches of the interface itself) | the rest of the folder | they hold nothing from your snapshots |
 
 The **contents of a snapshot are never written to disk** by the viewer: it reads them from the `.wsnp` when they are needed and keeps them in memory while the tab is open.
-The only files it writes are the ones you ask for (**Save As…**, **Extract**, **Save as PDF…**, **Save as .wsnp…**), where you choose, and two exceptions: when you choose **Open With…**, a read-only copy of that one file is written to your system's temporary folder for the application you pick, and removed when the viewer quits; and a ZIP saved by an older PageKeep is converted to a `.wsnp` in your system's temporary folder, to be shown, and that file is deleted when you close the snapshot. The ZIP itself is never changed. Delete the folder above to remove everything the application kept.
+The only files it writes are the ones you ask for (**Save As…**, **Extract**, **Save as PDF…**, **Save as .wsnp…**), where you choose, and two exceptions: when you choose **Open With…**, a read-only copy of that one file is written to your system's temporary folder for the application you pick, and removed when the viewer quits; and a ZIP saved by an older PageKeep is converted to a `.wsnp` in your system's temporary folder, to be shown, and that file is deleted when you close the snapshot. The ZIP itself is never changed. When you **upgrade** a snapshot, the new file is written beside the old one and takes its name; the old one goes to your system's trash, where it stays until you empty it. Delete the folder above to remove everything the application kept (the files you upgraded stay as they are, and the next upgrade makes a new key).
 
 ## Files and their signatures
 
 A `.wsnp` can carry the public key of the program that wrote it, and a signature. The viewer reads them; it does not send them anywhere. The same key is in every file written by the
 same installation of PageKeep, so whoever holds several of your files can tell they came from one installation.
+
+A file you **upgrade** carries this viewer's public key, so whoever holds several of them can tell they were upgraded on the same installation. It also keeps the capture's manifest and signature
+inside it (the page's title and address, the date, and the public key that signed it), and names the viewer and its version.
 
 ## Changes
 
@@ -73,15 +77,19 @@ Na pasta do próprio aplicativo (`~/.config/wsnp-viewer` no Linux, `%APPDATA%\ws
 | Os caminhos dos snapshots e arquivos que estão abertos (só os nomes, nunca o conteúdo) | `session.json` | para abri-los de novo na próxima vez (**Configurações ▸ Reabrir os arquivos que estavam abertos**; desligado, nada é guardado) |
 | Os caminhos dos arquivos que você abriu há pouco (até 10) | `recent-files.json` | **Abrir Recente**. **Limpar Abertos Recentemente** esvazia |
 | Os assinantes em que você decidiu confiar: a impressão digital de uma chave de assinatura e o nome que você deu | `trusted-signers.json` | para distinguir uma chave que você conhece de uma que não conhece (veja [`MANIFEST-SIGNING.md`](https://github.com/asantos43/wsnp-format/blob/main/MANIFEST-SIGNING.md)). **Deixar de confiar** remove uma |
+| A chave de assinatura do próprio visualizador: uma chave pública e a metade privada cifrada pelo sistema (o chaveiro, o Keychain ou a DPAPI) | `signing-key.json` | para assinar os arquivos que você atualizar. Criada na primeira atualização. Num Linux sem chaveiro a metade privada fica apenas ofuscada: outros programas seus poderiam lê-la |
 | Os arquivos que o Chromium guarda para qualquer janela (caches da própria interface) | o resto da pasta | não guardam nada dos seus snapshots |
 
 O **conteúdo de um snapshot nunca é gravado em disco** pelo visualizador: ele o lê do `.wsnp` quando precisa e o mantém na memória enquanto a aba está aberta. Os únicos arquivos que ele grava são os que você pede
-(**Salvar Como…**, **Extrair**, **Salvar como PDF…**, **Salvar como .wsnp…**), onde você escolhe, e duas exceções: quando você escolhe **Abrir com…**, uma cópia somente leitura desse arquivo é gravada na pasta temporária do sistema para o aplicativo que você escolher, e removida quando o visualizador fecha; e um ZIP salvo por um PageKeep antigo é convertido em um `.wsnp` na pasta temporária do sistema, para ser mostrado, e esse arquivo é apagado quando você fecha o snapshot. O ZIP em si nunca é alterado. Apague a pasta acima para remover tudo o que o aplicativo guardou.
+(**Salvar Como…**, **Extrair**, **Salvar como PDF…**, **Salvar como .wsnp…**), onde você escolhe, e duas exceções: quando você escolhe **Abrir com…**, uma cópia somente leitura desse arquivo é gravada na pasta temporária do sistema para o aplicativo que você escolher, e removida quando o visualizador fecha; e um ZIP salvo por um PageKeep antigo é convertido em um `.wsnp` na pasta temporária do sistema, para ser mostrado, e esse arquivo é apagado quando você fecha o snapshot. O ZIP em si nunca é alterado. Quando você **atualiza** um snapshot, o novo arquivo é gravado ao lado do antigo e fica com o nome dele; o antigo vai para a lixeira do sistema, onde fica até você esvaziá-la. Apague a pasta acima para remover tudo o que o aplicativo guardou (os arquivos atualizados continuam como estão, e a próxima atualização cria uma chave nova).
 
 ## Arquivos e suas assinaturas
 
 Um `.wsnp` pode levar a chave pública do programa que o gravou e uma assinatura. O visualizador as lê; não as envia a lugar nenhum. A mesma chave está em todo arquivo gravado pela mesma instalação do PageKeep,
 então quem tiver vários dos seus arquivos pode perceber que vieram de uma só instalação.
+
+Um arquivo que você **atualiza** leva a chave pública deste visualizador, então quem tiver vários deles pode perceber que foram atualizados na mesma instalação. Ele também guarda dentro dele o manifesto e a
+assinatura da captura (o título e o endereço da página, a data e a chave pública que a assinou), e nomeia o visualizador e a versão dele.
 
 ## Mudanças
 

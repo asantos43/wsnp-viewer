@@ -50,10 +50,11 @@ const licenceOf = (pkg) => (typeof pkg.license === 'string' ? pkg.license : (pkg
 
 function build() {
   const packages = collect()
+  const vendored = readJson(path.join(root, 'vendor', 'pagekeep-offline', 'VENDORED.json'))
   const lines = [
     '# Third-party notices',
     '',
-    'WSNP Viewer is MIT-licensed (`LICENSE`). It contains the libraries below, under their own licences, and Electron with Chromium. This file is made by',
+    'WSNP Viewer is licensed under the Mozilla Public License 2.0 (`LICENSE`). It contains the libraries below, under their own licences, and Electron with Chromium. This file is made by',
     '`npm run notices` from the libraries that are bundled into the application, and it is shipped with every installer.',
     '',
     '## Electron and Chromium',
@@ -64,7 +65,12 @@ function build() {
     '## Icons',
     '',
     '- **Codicons** (`@vscode/codicons`), © Microsoft Corporation: the icons are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and the code under MIT. The icons of the interface are Codicons.',
-    '- The application icon is this project\'s own (`build/icon.svg`, MIT). The interface is *inspired by* Visual Studio Code and is not it, nor endorsed by Microsoft.',
+    '- The application icon is this project\'s own (`build/icon.svg`, under the project\'s licence). The interface is *inspired by* Visual Studio Code and is not it, nor endorsed by Microsoft.',
+    '',
+    '## PageKeep\'s behaviour modules',
+    '',
+    `\`vendor/pagekeep-offline/\` holds the scripts that "Upgrade…" writes into snapshots, copied unchanged from [PageKeep](${vendored.repository}) ${vendored.version} (commit \`${vendored.commit}\`), under the`,
+    'Mozilla Public License 2.0, the same licence as this project. The licence text is `vendor/pagekeep-offline/LICENSE`, and the source is the files themselves and that repository.',
     '',
     '## Libraries',
     '',

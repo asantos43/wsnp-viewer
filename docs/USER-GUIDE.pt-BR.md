@@ -149,8 +149,39 @@ O PageKeep assina todo `.wsnp` que grava, com uma chave que fica no seu navegado
 - **Assinado por uma chave que este visualizador ainda não conhece**: a assinatura é boa (o manifesto não foi editado depois de assinado), mas qualquer pessoa pode criar uma chave. Se você sabe que
   é a sua (a Ajuda do PageKeep mostra a impressão digital da sua), escolha **Confiar neste assinante** em **Mostrar Metadados** e, se quiser, dê um nome a ela.
 - **Assinado por** um nome que você deu: uma chave em que você confia. **Deixar de confiar** desfaz.
+- **Atualizado aqui**: este visualizador assinou o arquivo neste computador quando [o atualizou](#atualizando-um-snapshot). Essa assinatura diz que a atualização foi feita aqui, **não** que a página é a que foi capturada:
+  ao lado você vê quem assinou o original, se alguém assinou.
 
 O desenho está em [`MANIFEST-SIGNING.md`](https://github.com/asantos43/wsnp-format/blob/main/MANIFEST-SIGNING.md) (em inglês).
+
+## Atualizando um snapshot
+
+Um `.wsnp` leva os scripts que fazem os carrosséis, abas e leitores de imagens dele funcionarem sem internet. Quando o PageKeep corrige ou melhora um deles, os arquivos que você já salvou continuam com o
+antigo. **Atualizar** troca esses scripts pelos que esta versão do visualizador traz.
+
+- Quando o snapshot na tela tem scripts mais antigos, uma barra sobre a página diz isso; escolha **Atualizar…** nela. **Arquivo › Atualizar…** faz o mesmo com o snapshot na tela, também quando ele está em dia (para mudar as opções de um leitor de imagens).
+- **Arquivo › Atualizar arquivos…** e **Arquivo › Atualizar pasta…** atualizam vários de uma vez: os `.wsnp` da própria pasta (não os de pastas dentro dela, e até 1000). Cada arquivo tem sua linha, com o que aconteceu; um que não pode ser atualizado não impede os outros.
+
+Antes de gravar qualquer coisa, você vê o que seria feito:
+
+- Para um arquivo com **leitor de imagens**, duas caixas, marcadas como o arquivo está: **Lê da direita para a esquerda** e **Clicar na metade esquerda volta** (num arquivo da direita para a esquerda, **Clicar na metade direita volta**).
+- Para um arquivo **sem assinatura**, ou assinado por uma chave em que você não confia, é preciso confirmar: a nova assinatura atesta apenas a atualização, não de onde a página veio.
+
+O que a atualização faz, arquivo por arquivo:
+
+1. Confere o arquivo inteiro. Um arquivo que **não é válido** (alterado depois de salvo, danificado ou com uma assinatura que não confere) é **recusado**, para nunca receber uma nova assinatura.
+2. Grava o novo arquivo ao lado do antigo. **A página e os arquivos capturados não mudam**, a não ser pelas opções que você marcou.
+3. Assina o novo arquivo com **a chave do próprio visualizador**, lê de volta e confere.
+4. Só então move o arquivo antigo para a **lixeira do sistema** e dá ao novo o nome dele. Nada é apagado para sempre. Se um passo falha, o arquivo antigo fica como estava e você é avisado do motivo; um disco ou uma pasta de rede sem lixeira é um desses casos.
+
+Não são atualizados, e o visualizador diz: arquivos não capturados pelo PageKeep, arquivos feitos por um PageKeep mais novo que o que o visualizador traz, um ZIP salvo pelo PageKeep (use **Salvar como .wsnp…** antes) ou o que foi convertido de um,
+arquivos protegidos por senha (esta versão não os abre), arquivos com um aplicativo, e arquivos com um script que o visualizador não reconhece ou não conseguiria reproduzir.
+
+**A captura original continua no arquivo.** A primeira atualização guarda dentro dele, como estavam, o manifesto e a assinatura da captura (`_wsnp/original/`), e as atualizações seguintes guardam os mesmos.
+**Mostrar Metadados › Captura original** diz quando o arquivo foi atualizado, quem assinou o original e quantos dos arquivos dele continuam exatamente como capturados. Esse registro só responde por esses arquivos.
+
+**A chave do visualizador.** Ela é criada na primeira atualização, no seu computador, e a metade privada fica cifrada pelo sistema (o chaveiro no Linux, o Keychain no macOS, a DPAPI no Windows).
+Num Linux **sem chaveiro** a chave fica numa forma que outros programas seus conseguiriam ler, e eles poderiam assinar como este visualizador; o diálogo avisa. Outros computadores têm outras chaves, então um arquivo atualizado em um aparece no outro como assinado por uma chave desconhecida.
 
 ## Atalhos
 

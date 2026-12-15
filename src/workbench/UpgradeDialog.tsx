@@ -87,7 +87,7 @@ export function UpgradeDialog({ listing, onRun, onClose }: { listing: UpgradeLis
         {item.reader && listing && (listing.supports.rtl || listing.supports.pictureSides) ? (
           <div className="mt-1 flex flex-col gap-1 pl-[20px]">
             {listing.supports.rtl ? option(item, 'rtl', t('upgrade.rtl')) : null}
-            {listing.supports.pictureSides ? option(item, 'pictureSides', t('upgrade.sides')) : null}
+            {listing.supports.pictureSides ? option(item, 'pictureSides', t(chosen(item)!.rtl ? 'upgrade.sidesRtl' : 'upgrade.sides')) : null}
           </div>
         ) : null}
       </>

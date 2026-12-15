@@ -143,6 +143,7 @@ Taken by the developer after the research:
 - **VS Code is the base for the interface**: layout, tabs, the menu, the tree, keyboard shortcuts and the behaviours listed in the next section are taken
   from VS Code wherever the viewer has the same thing to do, and deviate only where it has not.
 - **The icon** is the zipped folder on a midnight background (see "The icon").
+- **Upgrade** follows what is already there: an outdated snapshot says so in a bar over the page (like the converted ZIP's), and File ▸ Upgrade… opens a modal dialog (like About's) that lists each file with what would be done and then what was done.
 
 ## Behaviour taken from VS Code
 

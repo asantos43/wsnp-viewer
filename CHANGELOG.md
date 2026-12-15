@@ -6,6 +6,11 @@ All notable changes to the WSNP Viewer are written here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Upgrade…**: a snapshot captured by PageKeep can receive the offline scripts this viewer carries (PageKeep's, vendored in `vendor/pagekeep-offline`), so a fix or a new option of a carousel, tabs or an image reader reaches files already saved (`core/upgrade`). File ▸ **Upgrade…**, a bar over a snapshot whose scripts are older, and **Upgrade Files…** and **Upgrade Folder…** with a result per file. For an image reader, **Reads right to left** and **Clicking the left half goes back**. Every file is verified first (an altered one is refused), the new one is written beside it, signed and checked, and only then is the old one moved to the system trash. The captured page and files are not rewritten. The capture's manifest and signature are kept in `_wsnp/original/`, and **Show Metadata ▸ Original capture** says who signed the original and how many files are still as captured.
+- **A signing key of the viewer's own** (Ed25519), made at the first upgrade and protected by the system (the keyring, the Keychain or DPAPI; on Linux without a keyring the viewer says that the protection is weak). Its signature is shown as "Upgraded here", with the original signer beside it.
+
 ### Security
 
 - A snapshot can no longer use WebRTC to reach another machine, and the application looks up no server name. The page's policy and the request filter do not cover these.
