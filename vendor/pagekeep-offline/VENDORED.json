@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/asantos43/webpage-snapshot",
   "path": "page-snapshot-extension/lib/offline",
-  "ref": "origin/sequence-rtl",
-  "commit": "c2e68f04afc73b27850f93171b1d3a882bf0c37d",
+  "ref": "origin/main",
+  "commit": "0b89f658719f25948b79451bf3d785ad7b0a3d73",
   "version": "1.8.2",
   "files": {
     "LICENSE": "d8d2562a7cb68ffdfe91fc66af1ed4a8a4e272aa4ab59bea7451ba34b9aba3d4",
