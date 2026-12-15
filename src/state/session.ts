@@ -20,13 +20,28 @@ export interface Session {
 
 const MAX_TABS = 100
 
-/** The tabs as they are, in order. Settings is not remembered: it is one key away. */
+/**
+ * The tabs as they are, in order. Settings is not remembered: it is one key away. Of a password-protected snapshot only its page is
+ * remembered, once: what is inside it (the names of its files) is as private as its content, and reopening it asks for the password again.
+ */
 export function sessionOf(ws: Workspace): Session {
   const tabs: SessionTab[] = []
   let active = -1
+  const locked = new Map<string, number>()
   for (const tab of ws.tabs) {
-    const snapshot = ws.snapshots[tab.snapshotId]?.path
+    const info = ws.snapshots[tab.snapshotId]
+    const snapshot = info?.path
     if (!snapshot || tabs.length >= MAX_TABS) continue
+    if (info.protected) {
+      let at = locked.get(snapshot)
+      if (at === undefined) {
+        at = tabs.length
+        locked.set(snapshot, at)
+        tabs.push({ snapshot, kind: 'page' })
+      }
+      if (tab.key === ws.active) active = at
+      continue
+    }
     if (tab.key === ws.active) active = tabs.length
     if (tab.view === 'metadata') tabs.push({ snapshot, kind: 'metadata' })
     else if (tab.path !== undefined) tabs.push({ snapshot, kind: 'file', file: tab.path, ...(tab.size === undefined ? {} : { size: tab.size }), ...(tab.pinned ? { pinned: true } : {}) })

@@ -6,6 +6,11 @@ All notable changes to the WSNP Viewer are written here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Password-protected `.wsnp` files open (`FORMAT.md` section 9, `core/protection/`). Until the password is given the viewer shows only that the file is protected, its name and a password dialog (English and Portuguese, labelled, `Enter` opens, `Esc` cancels, a wrong password says so and lets you try again, a busy state while the key is derived, off the interface). The key is derived on Node's thread pool, the chunks are opened one by one, and the result is held in memory as an archive that goes through the same validation and signature check as any file. A file with fewer than 100 000 or more than 10 000 000 rounds, an unknown `encryption_version`, a payload whose size does not agree with `payload_bytes`, or one that is not the three entries is refused with its own reason, and a wrong password is told apart from a damaged file by the first chunk.
+- The password is never stored, logged or put in the session or the recent list: the session remembers only the path of a protected file (no names of what is inside), so reopening asks again. Save As, Save as PDF, Print, Open With and extracting a ZIP entry from a protected snapshot would write its content unprotected, so the interface asks first and the main process refuses without that confirmation.
+
 ### Security
 
 - A snapshot can no longer use WebRTC to reach another machine, and the application looks up no server name. The page's policy and the request filter do not cover these.
@@ -72,7 +77,7 @@ The first release: the viewer of phase 1 (`.wsnp` files in tabs, validated and s
 - A snapshot whose files are not what the manifest says (a SHA-256 or a size that does not match) is **not valid**: its page is held back behind a notice (Show Anyway, Close Snapshot, Show Metadata) and the status bar says "Invalid". This replaces the warning the integrity check gave before.
 - **Signed manifests** (`FORMAT.md` 1.1, section 12; `docs/MANIFEST-SIGNING.md`): `signature.json` holds the writer's public key and its signature of `manifest.json` (Ed25519 or ECDSA P-256). Editing the manifest's title, address or date after signing makes the snapshot **not valid** at once (held back, "Invalid"), even if the editor also fixes the hash in `signature.json`. The viewer shows the signer's fingerprint and method, tells a key it does not know from one the user trusts (**Trust this signer**, with an optional name, **Stop trusting**; kept in `trusted-signers.json` in the profile), and says "Not signed" quietly for the files written before 1.1. `core/validate/signature.ts` with a known-answer test vector; `fixtures/sign.ts` is the writer's side for the tests. PageKeep signs from the release that follows this design.
 - The reference copies in `tests/` (`wsnp-check.mjs`, `wsnp.mjs`, and the new `signing.js`) follow PageKeep's, which now checks and makes signatures.
-- Refusals in plain words in both languages, as notifications: an error for a file that is not valid, an information for a file made by a newer version, one with an application, or a protected one. The integrity pass runs in the background after opening and shows progress, "intact" or the files that changed.
+- Refusals in plain words in both languages, as notifications: an error for a file that is not valid, an information for a file made by a newer version or one with an application. The integrity pass runs in the background after opening and shows progress, "intact" or the files that changed.
 - Component tests (Testing Library, happy-dom) and end-to-end tests of the workbench (`e2e/workbench.spec.ts`).
 - Phase 1 spike (`prototype/experiments/iframe.ts`): a snapshot in an `<iframe sandbox>` of the interface passes the isolation, network, find, link and overlay checks; the interface will show snapshots this way (`docs/ARCHITECTURE.md`, "Phase 1 spike results").
 - `docs/UI-DESIGN.md`: research and decisions for an interface as close to VS Code as possible (Dark+ and Light+, VS Code's tabs and menu, the name WSNP Viewer), and the starting point of phase 1.

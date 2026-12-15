@@ -26,6 +26,9 @@ import { fileTarget } from '@/find/types.ts'
 import { shownText } from '@/state/shown.ts'
 import { AboutDialog } from '@/components/AboutDialog.tsx'
 import { OpenWithDialog } from '@/components/OpenWithDialog.tsx'
+import { PasswordDialog } from '@/components/PasswordDialog.tsx'
+import { ConfirmDialog } from '@/components/ConfirmDialog.tsx'
+import { unprotected } from '@/state/unprotected.ts'
 import { LinkTooltip, type LinkHover } from '@/components/LinkTooltip.tsx'
 import { ActivityBar, type ViewId } from './ActivityBar.tsx'
 import { EditorGroup } from './EditorGroup.tsx'
@@ -41,6 +44,8 @@ import { isMac, platform, type Commands } from './commands.ts'
 const SIDE_BAR_WIDTH = 300
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean'
+/** The `confirmed` argument for the main process: given (true) only for a protected snapshot, after the user said yes. */
+const sure = (snapshotId: string | undefined): [] | [true] => (snapshotId && unprotected.is(snapshotId) ? [true] : [])
 
 /** VS Code's layout: title bar, activity bar, side bar, editor group and status bar; and what ties them to the open snapshots. */
 export function Workbench() {
@@ -66,6 +71,11 @@ export function Workbench() {
   const [chooser, setChooser] = useState<Chooser | null>(null)
   const [pageMenu, setPageMenu] = useState<ContextMenuState | null>(null)
   const [linkHover, setLinkHover] = useState<LinkHover | null>(null)
+  // Protected files waiting for a password (the one asked now first), how the try in hand stands, and whether the user said yes to writing a protected snapshot out unprotected.
+  const [locked, setLocked] = useState<string[]>([])
+  const [unlocking, setUnlocking] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
+  const [confirming, setConfirming] = useState<{ snapshotId: string; resolve: (yes: boolean) => void } | null>(null)
+  const giveUp = useRef(false)
   // The session is written only once the last one has been read back.
   const sessionReady = useRef(false)
   const started = useRef(false)
@@ -91,17 +101,25 @@ export function Workbench() {
 
   // ---- opening files: the picker, the recent list, a drop, and what the system asks for
   const refreshRecent = useCallback(() => void api?.recent.list().then(setRecent), [api])
+  /** A file that was refused: a protected one asks for its password (once), anything else is said. */
+  const refused = useCallback(
+    (result: Extract<OpenResult, { ok: false }>) => {
+      if (result.issues[0]?.code === 'protected') setLocked((queue) => (queue.includes(result.path) ? queue : [...queue, result.path]))
+      else notify(refusalNotice(t, result))
+    },
+    [notify, t],
+  )
   const handleResults = useCallback(
     (results: OpenResult[]) => {
       for (const result of results) {
         if (result.ok) {
           dispatch({ type: 'snapshot-opened', snapshot: result.snapshot })
           if (!result.already) void api?.verify(result.snapshot.id)
-        } else notify(refusalNotice(t, result))
+        } else refused(result)
       }
       if (results.length) refreshRecent()
     },
-    [api, notify, refreshRecent, t],
+    [api, refused, refreshRecent],
   )
   /** Opens again the snapshots of a session, and the tabs in them in the order they had; a file that is gone is said, the rest still opens. */
   const restore = useCallback(
@@ -110,7 +128,7 @@ export function Workbench() {
       const paths = [...new Set(session.tabs.map((tab) => tab.snapshot))]
       const results = await api.openPaths(paths)
       const byPath = new Map<string, Extract<OpenResult, { ok: true }>>()
-      results.forEach((result, i) => (result.ok ? byPath.set(paths[i], result) : notify(refusalNotice(t, result))))
+      results.forEach((result, i) => (result.ok ? byPath.set(paths[i], result) : refused(result)))
       const shown = new Set<string>()
       let activeKey: string | undefined
       session.tabs.forEach((entry, i) => {
@@ -129,8 +147,48 @@ export function Workbench() {
       if (activeKey) dispatch({ type: 'activate', key: activeKey })
       refreshRecent()
     },
-    [api, notify, refreshRecent, t],
+    [api, refused, refreshRecent],
   )
+
+  // ---- protected files: the password of the first one waiting is asked; each try goes to the main process, which keeps nothing of it
+  const submitPassword = useCallback(
+    async (password: string) => {
+      const file = locked[0]
+      if (!api || file === undefined) return
+      giveUp.current = false
+      setUnlocking({ busy: true, error: null })
+      const result = await api.unlock(file, password).catch((): OpenResult => ({ ok: false, path: file, issues: [{ code: 'read-error' }], omitted: 0 }))
+      if (giveUp.current) {
+        // The dialog was cancelled while the key was being derived: what opened is closed again.
+        if (result.ok && !result.already) void api.close(result.snapshot.id)
+        return
+      }
+      if (!result.ok && result.issues[0]?.code === 'wrong-password') return setUnlocking({ busy: false, error: t('password.wrong') })
+      setUnlocking({ busy: false, error: null })
+      setLocked((queue) => queue.slice(1))
+      handleResults([result])
+    },
+    [api, locked, handleResults, t],
+  )
+  const cancelPassword = useCallback(() => {
+    giveUp.current = true
+    setUnlocking({ busy: false, error: null })
+    setLocked((queue) => queue.slice(1))
+  }, [])
+
+  // ---- a protected snapshot is only written out unprotected when the user says so
+  useEffect(
+    () =>
+      unprotected.set(
+        (snapshotId) => (wsNow.current.snapshots[snapshotId]?.protected ? new Promise<boolean>((resolve) => setConfirming({ snapshotId, resolve })) : Promise.resolve(true)),
+        (snapshotId) => Boolean(wsNow.current.snapshots[snapshotId]?.protected),
+      ),
+    [],
+  )
+  const answerConfirm = (yes: boolean) => {
+    confirming?.resolve(yes)
+    setConfirming(null)
+  }
 
   useEffect(() => {
     if (!api) return
@@ -177,7 +235,7 @@ export function Workbench() {
   // ---- saving a file of a snapshot to disk
   const saveFile = useCallback(
     (snapshotId: string, path: string) => {
-      void api?.saveFileAs(snapshotId, path).then((result) => reportSave(path, result))
+      void unprotected.ask(snapshotId).then((yes) => (yes ? api?.saveFileAs(snapshotId, path, ...sure(snapshotId)).then((result) => reportSave(path, result)) : undefined))
     },
     [api, reportSave],
   )
@@ -195,10 +253,14 @@ export function Workbench() {
   /** The system asks which application should open a file of the snapshot (on Linux the viewer shows the choice itself). */
   const openWith = useCallback(
     (snapshotId: string, path: string) => {
-      void api?.openWith(snapshotId, path).then((result) => {
-        if ('choose' in result) setChooser(result.choose)
-        else reportOpenWith(basename(path), result)
-      })
+      void unprotected.ask(snapshotId).then((yes) =>
+        yes
+          ? api?.openWith(snapshotId, path, ...sure(snapshotId)).then((result) => {
+              if ('choose' in result) setChooser(result.choose)
+              else reportOpenWith(basename(path), result)
+            })
+          : undefined,
+      )
     },
     [api, reportOpenWith],
   )
@@ -220,7 +282,9 @@ export function Workbench() {
   const printTab = useCallback(async () => {
     const request = printRequestOf(wsNow.current, () => shownText.get())
     if (!request || !api) return notify({ level: 'info', text: t('print.unsupported') })
-    const result = await api.print(request)
+    const owner = 'id' in request ? request.id : request.snapshotId
+    if (owner && !(await unprotected.ask(owner))) return
+    const result = await api.print(request, ...sure(owner))
     if (!result.printed && result.reason === 'error') notify({ level: 'error', text: t('print.failed', { message: result.message ?? '' }) })
     else if (!result.printed && result.reason === 'unsupported') notify({ level: 'info', text: t('print.unsupported') })
   }, [api, notify, t])
@@ -228,7 +292,9 @@ export function Workbench() {
   const savePdfTab = useCallback(async () => {
     const request = printRequestOf(wsNow.current, () => shownText.get())
     if (!request || !api) return notify({ level: 'info', text: t('print.unsupported') })
-    const result = await api.savePdf(request)
+    const owner = 'id' in request ? request.id : request.snapshotId
+    if (owner && !(await unprotected.ask(owner))) return
+    const result = await api.savePdf(request, ...sure(owner))
     if (result.saved) notify({ level: 'info', text: t('file.saved', { name: basename(result.path) }) })
     else if (result.reason === 'error') notify({ level: 'error', text: t('pdf.failed', { message: result.message ?? '' }) })
   }, [api, notify, t])
@@ -550,6 +616,10 @@ export function Workbench() {
         }}
       />
       {about ? <AboutDialog info={about.info} onClose={() => setAbout(null)} onOpenExternal={openExternal} onCopy={copy} /> : null}
+      {locked.length ? <PasswordDialog key={locked[0]} name={basename(locked[0])} busy={unlocking.busy} error={unlocking.error} onSubmit={(password) => void submitPassword(password)} onCancel={cancelPassword} /> : null}
+      {confirming ? (
+        <ConfirmDialog title={t('unprotected.title')} body={t('unprotected.body', { name: basename(wsNow.current.snapshots[confirming.snapshotId]?.path ?? '') })} confirm={t('unprotected.confirm')} cancel={t('unprotected.cancel')} onConfirm={() => answerConfirm(true)} onCancel={() => answerConfirm(false)} />
+      ) : null}
       {pickingLanguage && shownFile ? <LanguagePicker file={shownFile} onClose={() => setPickingLanguage(false)} /> : null}
       {quick ? (
         <QuickOpen

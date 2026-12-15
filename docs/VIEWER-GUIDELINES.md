@@ -129,7 +129,8 @@ The viewer is where snapshots are protected, never the extension:
   that a forgotten password cannot be recovered; writes a protected `.wsnp` as `FORMAT.md`
   section 9 defines (`tests/wsnp-crypt.mjs` shows one implementation).
 - **Opening** a protected file asks for the password, decrypts in memory only and says clearly when
-  the password is wrong.
+  the password is wrong. Until then only "protected", the file name and the prompt are shown; the session and the recent
+  list keep the path only; anything that would write the content out unprotected asks first (done).
 - A protected file can be saved again without a password (an explicit choice).
 - The password is never stored, logged or sent anywhere.
 

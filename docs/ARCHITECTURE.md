@@ -121,8 +121,9 @@ first performance budgets.
 - **Integrity.** SHA-256 of every file in a `utilityProcess`; the result appears in the information bar when done.
 - **Search and print.** `findInPage` in the active snapshot; a text index in the main process for the search across open
   snapshots. Printing uses `printToPDF` or `print()` with header and footer.
-- **Password protection.** PBKDF2-SHA-256 and chunked AES-256-GCM with Node's `crypto`, decrypting only the chunks needed,
-  in memory only.
+- **Password protection.** `core/protection/` (`format`, `read`, `errors`): PBKDF2-SHA-256 (asynchronous, on the thread pool) and chunked AES-256-GCM with Node's `crypto`, the whole payload
+  opened chunk by chunk into memory, never to disk. The result is an in-memory `Archive` (`openArchiveBuffer`) that `openWsnp` validates like any file (an inner media type that differs from the outer, or a protected
+  file inside a protected one, is refused). A locked file is the issue `protected`; the interface asks, then calls `unlock(path, password)`. The main process refuses to write a protected snapshot's content out (Save As, PDF, print, Open With, ZIP extract) unless the interface passes `confirmed`.
 - **`.wsnpx`, last.** The application runs in a sandboxed `<iframe>` inside a view of the shell, the reader API of
   `FORMAT.md` section 8.5 is checked by the main process (source frame, granted permissions), and trust is remembered per hash set.
 

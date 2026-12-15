@@ -25,7 +25,9 @@ English and Brazilian Portuguese, following the system language. [Português do 
   **Open File** and **Print** icons.
 - **Checks the file**: the structure of the format, the SHA-256 of every file, and a **signature** of the manifest. A snapshot whose files do not
   match its manifest, or whose signed manifest was edited, is held back as **not valid**. **Show Metadata** lists everything the manifest says.
-- **Refuses in plain words**: "made by a newer version", "password-protected", "contains an application this viewer cannot run yet", never "broken file".
+- **Opens password-protected files** (`FORMAT.md` section 9): it asks for the password, decrypts in memory only, and says plainly when the password is wrong. Nothing of the
+  page is shown before the password, and the password is never stored. Anything that would write the content to disk (Save As, extract, print) asks first.
+- **Refuses in plain words**: "made by a newer version", "contains an application this viewer cannot run yet", a protection it does not know, never "broken file".
 
 | | |
 | --- | --- |
@@ -34,7 +36,7 @@ English and Brazilian Portuguese, following the system language. [Português do 
 | ![A ZIP inside a snapshot: its files, selected for extraction](docs/images/zip-viewer.png) | ![Find in the list, and the menus in VS Code's style](docs/images/file-menu.png) |
 
 **Coming in later phases** (the plan is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)): reading a plain ZIP saved by PageKeep and converting it to
-`.wsnp`; exporting a snapshot to PNG, JPG and PDF; search across all open snapshots, and password protection; `.wsnpx` (snapshots with an application).
+`.wsnp`; exporting a snapshot to PNG, JPG and PDF; search across all open snapshots; `.wsnpx` (snapshots with an application).
 
 ## Install
 

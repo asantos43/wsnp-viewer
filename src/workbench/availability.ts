@@ -58,7 +58,7 @@ export function printRequestOf(ws: Workspace, shown: () => string | null): Print
   // An SVG shown as a picture is printed as one.
   if (isSvg(file?.mediaType, path) && svgView.get() === 'image' && !isInner(path)) return { kind: 'image', id: tab.snapshotId, path }
   if (languageOf(file?.mediaType, path) === 'html' && !isInner(path)) return { kind: 'html', id: tab.snapshotId, path }
-  return { kind: 'text', title: basename(path), text: shown() ?? '', name: basename(path) }
+  return { kind: 'text', title: basename(path), text: shown() ?? '', name: basename(path), snapshotId: tab.snapshotId }
 }
 
 /** The snapshot of the tab on screen was made from a ZIP saved by PageKeep: it can be saved as a `.wsnp`. */

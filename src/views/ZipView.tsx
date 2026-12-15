@@ -1,3 +1,4 @@
+import { unprotected } from '@/state/unprotected.ts'
 import type { ZipEntryInfo } from '@core/api.ts'
 import type { ExtractResult } from '@core/extract.ts'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
@@ -15,7 +16,7 @@ const COLUMNS = 'grid-cols-[32px_minmax(0,1fr)_84px_84px_190px]'
 
 type Load = { state: 'loading' } | { state: 'ready'; entries: ZipEntryInfo[]; truncated: boolean } | { state: 'failed'; error: 'no-snapshot' | 'no-file' | 'too-large' | 'not-zip' }
 
-const errorKey = (error: 'no-snapshot' | 'no-file' | 'too-large' | 'not-zip'): MessageKey => (error === 'too-large' ? 'zip.error.tooLarge' : error === 'not-zip' ? 'zip.error.notZip' : 'zip.error.noFile')
+const errorKey = (error: 'no-snapshot' | 'no-file' | 'too-large' | 'not-zip' | 'protected'): MessageKey => (error === 'too-large' ? 'zip.error.tooLarge' : error === 'not-zip' ? 'zip.error.notZip' : 'zip.error.noFile')
 
 /**
  * A ZIP of the snapshot in a tab: its list of files, in the order the ZIP has them, with their sizes and dates. Rows are selected as in a file
@@ -65,7 +66,8 @@ export function ZipView({ snapshotId, path, name, size, onSave, onView, onNotify
   const end = Math.min(entries.length, start + visible)
 
   const extract = async (names: string[], all = false) => {
-    const result = await window.wsnp?.zipExtract(snapshotId, path, names, all ? { folder: true } : undefined)
+    if (!(await unprotected.ask(snapshotId))) return
+    const result = await window.wsnp?.zipExtract(snapshotId, path, names, (all || unprotected.is(snapshotId) ? { ...(all ? { folder: true } : {}), ...(unprotected.is(snapshotId) ? { confirmed: true } : {}) } : undefined))
     const notice = result ? describeExtraction(result) : null
     if (notice) onNotify(notice)
   }

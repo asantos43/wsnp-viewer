@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import fsp from 'node:fs/promises'
 import { PassThrough, Readable, Transform } from 'node:stream'
 import yauzl from 'yauzl'
 
@@ -30,7 +31,12 @@ export interface ByteRange {
 }
 
 export interface Archive {
+  /** The file on disk; for an archive held in memory (a protected file once decrypted), the file it was read from. */
   readonly path: string
+  /** The whole archive, when it is held in memory (a protected file once decrypted); a file on disk has none. */
+  readonly bytes?: Buffer
+  /** The first `length` bytes of the archive, as they are (to check the header of the first entry). */
+  head(length: number): Promise<Buffer>
   /** Every entry, in central directory order. */
   readonly entries: readonly ArchiveEntry[]
   get(name: string): ArchiveEntry | undefined
@@ -47,10 +53,27 @@ export interface Archive {
 const EOCD = 0x06054b50
 const ZIP64_LOCATOR = 0x07064b50
 
+/** Looks for the end-of-directory record in the tail of an archive (`tail`, at most 64 KiB + 42 bytes long) and refuses ZIP64. */
+function assertNotZip64(tail: Buffer): void {
+  let at = -1
+  for (let i = tail.length - 22; i >= 0; i--) {
+    if (tail.readUInt32LE(i) === EOCD) {
+      at = i
+      break
+    }
+  }
+  if (at < 0) throw new ArchiveError('not-zip', 'This is not a ZIP file (no end of central directory).')
+  const locator = at >= 20 && tail.readUInt32LE(at - 20) === ZIP64_LOCATOR
+  const saturated = tail.readUInt16LE(at + 10) === 0xffff || tail.readUInt32LE(at + 16) === 0xffffffff
+  if (locator || saturated) throw new ArchiveError('zip64', 'ZIP64 archives are not allowed in a .wsnp.')
+}
+
+const TAIL = 0xffff + 22 + 20
+
 /** A ZIP64 archive is refused by the format (FORMAT.md section 2): look for its end-of-directory markers. */
-function assertNotZip64(path: string): void {
+function assertFileNotZip64(path: string): void {
   const fd = fs.openSync(path, 'r')
-  const buf = Buffer.alloc(0xffff + 22 + 20)
+  const buf = Buffer.alloc(TAIL)
   let read: number
   try {
     const size = fs.fstatSync(fd).size
@@ -58,30 +81,21 @@ function assertNotZip64(path: string): void {
   } finally {
     fs.closeSync(fd)
   }
-  buf.fill(0, read)
-  let at = -1
-  for (let i = read - 22; i >= 0; i--) {
-    if (buf.readUInt32LE(i) === EOCD) {
-      at = i
-      break
-    }
-  }
-  if (at < 0) throw new ArchiveError('not-zip', 'This is not a ZIP file (no end of central directory).')
-  const locator = at >= 20 && buf.readUInt32LE(at - 20) === ZIP64_LOCATOR
-  const saturated = buf.readUInt16LE(at + 10) === 0xffff || buf.readUInt32LE(at + 16) === 0xffffffff
-  if (locator || saturated) throw new ArchiveError('zip64', 'ZIP64 archives are not allowed in a .wsnp.')
+  assertNotZip64(buf.subarray(0, read))
 }
 
 // yauzl opens the file itself and closes it when the last stream of the archive is done: nothing
 // here closes a descriptor, so a stream still being read is never cut and a number is never closed twice.
-function openZip(path: string): Promise<yauzl.ZipFile> {
+function openZip(source: string | Buffer, label: string): Promise<yauzl.ZipFile> {
   return new Promise((resolve, reject) => {
     // Sizes are validated once the directory is read (see openArchive): for an encrypted stored
     // entry yauzl would otherwise fail with a size mismatch before we can say why.
-    yauzl.open(path, { lazyEntries: true, autoClose: false, validateEntrySizes: false }, (err, zip) => {
-      if (err || !zip) reject(new ArchiveError('not-zip', `Cannot read ${path} as a ZIP file: ${err?.message ?? 'unknown error'}`))
+    const done = (err: Error | null, zip?: yauzl.ZipFile) => {
+      if (err || !zip) reject(new ArchiveError('not-zip', `Cannot read ${label} as a ZIP file: ${err?.message ?? 'unknown error'}`))
       else resolve(zip)
-    })
+    }
+    if (typeof source === 'string') yauzl.open(source, { lazyEntries: true, autoClose: false, validateEntrySizes: false }, done)
+    else yauzl.fromBuffer(source, { lazyEntries: true, validateEntrySizes: false }, done)
   })
 }
 
@@ -146,10 +160,23 @@ function cancellable(source: Readable): Readable {
  * read later by position, so a file of gigabytes never has to fit in memory or be unzipped to disk.
  */
 export async function openArchive(path: string): Promise<Archive> {
-  assertNotZip64(path)
+  assertFileNotZip64(path)
+  return build(path, path, undefined)
+}
+
+/**
+ * The same for a ZIP held in memory: a protected file once it is decrypted (FORMAT.md section 9). Nothing is written to disk; `path` is
+ * the file the bytes came from, for the person to read. The caller keeps `bytes` unchanged for as long as the archive is open.
+ */
+export async function openArchiveBuffer(bytes: Buffer, path: string): Promise<Archive> {
+  assertNotZip64(bytes.subarray(Math.max(0, bytes.length - TAIL)))
+  return build(path, path, bytes)
+}
+
+async function build(path: string, label: string, bytes: Buffer | undefined): Promise<Archive> {
   let zip: yauzl.ZipFile | undefined
   try {
-    zip = await openZip(path)
+    zip = await openZip(bytes ?? path, label)
     const found = await collectEntries(zip)
     // From here on every stream checks the size it was declared with (a public field of yauzl's ZipFile).
     ;(zip as unknown as { validateEntrySizes: boolean }).validateEntrySizes = true
@@ -190,6 +217,18 @@ export async function openArchive(path: string): Promise<Archive> {
 
     return {
       path,
+      ...(bytes ? { bytes } : {}),
+      async head(length) {
+        if (bytes) return Buffer.from(bytes.subarray(0, length))
+        const file = await fsp.open(path, 'r')
+        try {
+          const buffer = Buffer.alloc(length)
+          const { bytesRead } = await file.read(buffer, 0, length, 0)
+          return buffer.subarray(0, bytesRead)
+        } finally {
+          await file.close()
+        }
+      },
       entries: [...found.values()].map((item) => item.info),
       get: (name) => found.get(name)?.info,
       read: readWhole,

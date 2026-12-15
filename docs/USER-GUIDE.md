@@ -24,8 +24,7 @@ Before `.wsnp` existed, PageKeep saved a page as a plain ZIP. The viewer opens t
 - **Save as .wsnp…** (the button, or **File ▸ Save as .wsnp…**) writes the converted file where you choose, after it passes the same checks as any `.wsnp`. The ZIP is never changed.
 - A ZIP that is not PageKeep's, or whose `snapshot.json` cannot be used, is refused in words.
 
-A file that cannot be opened says why, in words: for example "made by a newer version of the format", "password-protected, and this version cannot open
-protected files yet", or "contains an application this viewer cannot run yet". An error stays on the screen until you dismiss it; an information goes by itself.
+A file that cannot be opened says why, in words: for example "made by a newer version of the format", "made with a protection this version does not know", or "contains an application this viewer cannot run yet". An error stays on the screen until you dismiss it; an information goes by itself.
 
 ## The window
 
@@ -124,6 +123,18 @@ A ZIP saved in a snapshot opens as a **list of its files**: name, size, packed s
 - A **right click** in the page of a snapshot opens a menu with **Select All**, **Copy**, **Print…** and **Save as PDF…**; in a text file, with **Select All** and **Copy**.
 - **Open File** is also an icon in the activity bar, above the printer.
 
+## Password-protected files
+
+A file made with a password (`FORMAT.md` section 9) opens like any other, from **Open File…**, a double click, the command line or a drop. The viewer first shows only that it is
+protected, its file name and a box for the password: nothing of the page is read before it. **Enter** (or **Open**) tries the password, **Esc** (or **Cancel**) gives up, and the box
+can show what you typed. A wrong password says so and lets you try again; a file that is damaged says that instead. While the key is worked out the box says it is checking, and the
+window stays usable.
+
+- The password is never stored. The session and **Open Recent** remember only the file's path, so reopening it asks again.
+- The content stays in memory. **Save As…**, **Save as PDF…**, **Print…**, **Open With…** and extracting from a ZIP of a protected file write it **unprotected**, so the viewer asks first.
+- A file with fewer than 100 000 or more than 10 000 000 key rounds, or from a version of the protection this viewer does not know, is refused, with the reason.
+- **Upgrade** (when it is offered) does not open protected files.
+
 ## Checking a file
 
 The viewer checks a file when it opens it, and again in the background:
@@ -190,5 +201,5 @@ report. Report a problem at <https://github.com/asantos43/wsnp-viewer/issues>, *
 
 ## What is not here yet
 
-Reading a plain ZIP saved by PageKeep and converting it, exporting to PNG, JPG and PDF, search across all open snapshots, password protection, and `.wsnpx` come in later phases
+Reading a plain ZIP saved by PageKeep and converting it, exporting to PNG, JPG and PDF, search across all open snapshots, and `.wsnpx` come in later phases
 ([`ARCHITECTURE.md`](ARCHITECTURE.md), "Phases").

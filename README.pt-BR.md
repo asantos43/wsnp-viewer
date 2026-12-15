@@ -25,7 +25,9 @@ Inglês e português do Brasil, conforme o idioma do sistema. [English](README.m
   de atividades tem os ícones **Abrir Arquivo** e **Imprimir**.
 - **Confere o arquivo**: a estrutura do formato, o SHA-256 de cada arquivo e uma **assinatura** do manifesto. Um snapshot cujos arquivos não batem com o
   manifesto, ou cujo manifesto assinado foi editado, fica retido como **inválido**. **Mostrar Metadados** lista tudo o que o manifesto diz.
-- **Recusa em palavras simples**: "feito por uma versão mais nova", "protegido por senha", "contém um aplicativo que este visualizador ainda não executa", nunca "arquivo quebrado".
+- **Abre arquivos protegidos por senha** (`FORMAT.md` seção 9): pede a senha, decifra só na memória e diz com clareza quando a senha está errada. Nada da página aparece antes da senha,
+  e a senha nunca é guardada. Tudo o que gravaria o conteúdo em disco (Salvar Como, extrair, imprimir) pergunta antes.
+- **Recusa em palavras simples**: "feito por uma versão mais nova", "contém um aplicativo que este visualizador ainda não executa", uma proteção que ele não conhece, nunca "arquivo quebrado".
 
 | | |
 | --- | --- |
@@ -34,7 +36,7 @@ Inglês e português do Brasil, conforme o idioma do sistema. [English](README.m
 | ![Um ZIP dentro de um snapshot: seus arquivos, selecionados para extração](docs/images/zip-viewer.png) | ![Localizar na lista, e os menus no estilo do VS Code](docs/images/file-menu.png) |
 
 As imagens mostram a interface em inglês. **Nas próximas fases** (o plano está em [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)): ler um ZIP simples salvo pelo
-PageKeep e convertê-lo em `.wsnp`; exportar um snapshot para PNG, JPG e PDF; busca em todos os snapshots abertos e proteção por senha; `.wsnpx` (snapshots com aplicativo).
+PageKeep e convertê-lo em `.wsnp`; exportar um snapshot para PNG, JPG e PDF; busca em todos os snapshots abertos; `.wsnpx` (snapshots com aplicativo).
 
 ## Instalação
 

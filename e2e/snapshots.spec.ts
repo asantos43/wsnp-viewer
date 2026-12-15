@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { networkProbeFiles, PNG_1X1, RICH_PDF, RICH_ZIP, richFiles, writeRichWsnp, writeSampleWsnp, writeWsnp } from '../fixtures/build.ts'
-import { writeApplication, writeManifestEdited, writeManifestSizeEdited, writeNewer, writeNotAZip, writeProtected, writeTampered } from '../fixtures/hostile.ts'
+import { writeApplication, writeManifestEdited, writeManifestSizeEdited, writeNewer, writeNotAZip, writeTampered } from '../fixtures/hostile.ts'
 import { startProbeServer } from '../prototype/harness.ts'
 import { takesMouse } from './frame.ts'
 
@@ -226,19 +226,17 @@ test('nothing reaches the network from a snapshot in a tab', async () => {
   }
 })
 
-test('files that cannot be opened are refused in plain words, and the newer, the application and the protected ones gently', async () => {
-  const files = { bad: path.join(dir, 'Bad.wsnp'), newer: path.join(dir, 'Newer.wsnp'), app: path.join(dir, 'App.wsnp'), locked: path.join(dir, 'Locked.wsnp'), missing: path.join(dir, 'Missing.wsnp') }
+test('files that cannot be opened are refused in plain words, and the newer and the application ones gently', async () => {
+  const files = { bad: path.join(dir, 'Bad.wsnp'), newer: path.join(dir, 'Newer.wsnp'), app: path.join(dir, 'App.wsnp'), missing: path.join(dir, 'Missing.wsnp') }
   await writeNotAZip(files.bad)
   await writeNewer(files.newer)
   await writeApplication(files.app)
-  await writeProtected(files.locked)
-  const page = await launch(files.bad, files.newer, files.app, files.locked, await harbor())
+  const page = await launch(files.bad, files.newer, files.app, await harbor())
   await expect(tabs(page)).toHaveCount(1)
   await expect(page.getByRole('alert')).toContainText('Could not open Bad.wsnp: This is not a WSNP file: it is not a ZIP archive.')
   const notes = page.getByRole('status')
   await expect(notes.filter({ hasText: 'Newer.wsnp can’t be opened' })).toContainText('newer version')
   await expect(notes.filter({ hasText: 'App.wsnp can’t be opened' })).toContainText('application this viewer can’t run yet')
-  await expect(notes.filter({ hasText: 'Locked.wsnp can’t be opened' })).toContainText('password-protected')
   await expect(page.getByText(/broken/i)).toHaveCount(0)
 })
 

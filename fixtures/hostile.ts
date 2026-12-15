@@ -1,6 +1,7 @@
 // Files the viewer must refuse or flag, for the end-to-end tests. All synthetic.
 import fs from 'node:fs'
 import { writeZip } from '../core/archive/writer.ts'
+import { writeProtectedWsnp } from './protect.ts'
 import { manifestFor, richFiles, WSNP_TYPE, writeRichWsnp } from './build.ts'
 
 const zipOf = (path: string, mimetype: string, manifest: unknown, files: { path: string; data: Buffer | string }[] = []) =>
@@ -8,8 +9,9 @@ const zipOf = (path: string, mimetype: string, manifest: unknown, files: { path:
 
 export const writeNotAZip = (path: string) => fs.promises.writeFile(path, 'This is only text, not a ZIP file, and it is long enough to be scanned.')
 export const writeApplication = (path: string) => zipOf(path, 'application/vnd.wsnp.x+zip', { format: 'wsnpx' })
-export const writeProtected = (path: string) =>
-  writeZip(path, [{ name: 'mimetype', data: WSNP_TYPE }, { name: 'encryption.json', data: '{"encryption_version":"1.0"}' }, { name: '_wsnp/encrypted', data: Buffer.alloc(64, 7) }])
+/** A protected file whose password is `PROTECTED_PASSWORD` (a real one: see fixtures/protect.ts). */
+export const PROTECTED_PASSWORD = 'correct horse battery staple'
+export const writeProtected = (path: string) => writeProtectedWsnp(path, richFiles(), { password: PROTECTED_PASSWORD }, { title: 'Secret harbor page' })
 export async function writeNewer(path: string) {
   const files = richFiles()
   await zipOf(path, WSNP_TYPE, { ...manifestFor(files), format_version: '2.0' }, files)

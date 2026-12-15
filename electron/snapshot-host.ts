@@ -6,6 +6,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, webFrameMain, type IpcMainInvokeEvent, type Session, type WebContents, type WebFrameMain } from 'electron'
 import type { AppInfo, IntegrityEvent, OpenResult, OpenWithResult, PrintRequest, PrintResult, ReadResult, SaveResult, ZipList } from '../core/api.ts'
+import { openArchiveBuffer } from '../core/archive/reader.ts'
 import { extractSelection, type ExtractResult } from '../core/extract.ts'
 import { FRAME_SCRIPT } from '../core/frameScript.ts'
 import { BINARY_LIMIT, effectiveType, viewKind } from '../core/filekind.ts'
@@ -24,6 +25,8 @@ import { UI_ORIGIN } from './ui-protocol.ts'
 const WEB_LINK = /^(https?|mailto):/i
 /** The most text the interface may put on the clipboard at once. */
 const MAX_COPY = 16 * 2 ** 20
+/** The longest password the interface may hand over (a password is a few words; this only stops a mistake from holding the key derivation for long). */
+const MAX_PASSWORD = 1024
 
 /**
  * The snapshot host of the interface: every open snapshot is an `<iframe sandbox>` of the window, loading `wsnp://<id>/`
@@ -153,10 +156,10 @@ export class SnapshotHost {
   }
 
   /** Opens files and reports each outcome; a file already open is not opened again. */
-  async openPaths(paths: string[]): Promise<OpenResult[]> {
+  async openPaths(paths: string[], password?: string): Promise<OpenResult[]> {
     const results: OpenResult[] = []
     for (const file of paths) {
-      const outcome: OpenOutcome = await this.registry.openPath(file).catch((err: Error) => ({ ok: false as const, path: file, issues: [{ code: 'read-error' as const, path: path.basename(file), detail: err.message }], omitted: 0 }))
+      const outcome: OpenOutcome = await this.registry.openPath(file, password === undefined ? {} : { password }).catch((err: Error) => ({ ok: false as const, path: file, issues: [{ code: 'read-error' as const, path: path.basename(file), detail: err.message }], omitted: 0 }))
       if (outcome.ok) {
         this.recent.add(outcome.snapshot.path)
         results.push({ ok: true, snapshot: infoOf(outcome.snapshot), already: outcome.already })
@@ -176,7 +179,17 @@ export class SnapshotHost {
     } else this.pending.push(...results)
   }
 
-  async save(win: BrowserWindow, id: string, name: string): Promise<SaveResult> {
+  /** Whether a file of this snapshot may be written unprotected now: the snapshot is not protected, or the user said yes to this. */
+  private mayWriteOut(id: string | undefined, confirmed: unknown): boolean {
+    return confirmed === true || !(id && this.registry.get(id)?.protected)
+  }
+
+  private requestSnapshot(request: PrintRequest): string | undefined {
+    return 'id' in request ? request.id : request.snapshotId
+  }
+
+  async save(win: BrowserWindow, id: string, name: string, confirmed?: boolean): Promise<SaveResult> {
+    if (!this.mayWriteOut(id, confirmed)) return { saved: false, reason: 'protected' }
     const stream = await this.registry.stream(id, name)
     if (!stream) return { saved: false, reason: 'error', message: 'The file is not in the snapshot.' }
     const picked = await dialog.showSaveDialog(win, { defaultPath: path.basename(name) })
@@ -250,7 +263,7 @@ export class SnapshotHost {
       }
       // An HTML file is shown as the page it is, from the archive; one inside a ZIP of the snapshot is not in it.
       if (request.kind === 'html' && (!snapshot.archive.get(request.path) || !/^(text\/html|application\/xhtml\+xml)\b/.test(effectiveType(snapshot.types.get(request.path), request.path)))) return { failed: { printed: false, reason: 'unsupported' } }
-      const view = await SnapshotView.open(snapshot.file, { sandbox: true, openExternal: () => undefined, show: false, ...(request.kind === 'html' ? { entry: request.path } : {}) })
+      const view = await SnapshotView.open(snapshot.archive.bytes ? await openArchiveBuffer(snapshot.archive.bytes, snapshot.path) : snapshot.file, { sandbox: true, openExternal: () => undefined, show: false, ...(request.kind === 'html' ? { entry: request.path } : {}) })
       try {
         return { value: await use(view.webContents) }
       } finally {
@@ -262,7 +275,8 @@ export class SnapshotHost {
     }
   }
 
-  private async print(win: BrowserWindow, request: PrintRequest): Promise<PrintResult> {
+  private async print(win: BrowserWindow, request: PrintRequest, confirmed?: boolean): Promise<PrintResult> {
+    if (!this.mayWriteOut(this.requestSnapshot(request), confirmed)) return { printed: false, reason: 'protected' }
     const done = await this.render(win, request, printContents)
     return 'value' in done ? done.value : done.failed
   }
@@ -276,7 +290,8 @@ export class SnapshotHost {
   }
 
   /** Asks where, then writes the PDF of what `print` would print. */
-  private async savePdf(win: BrowserWindow, request: PrintRequest): Promise<SaveResult> {
+  private async savePdf(win: BrowserWindow, request: PrintRequest, confirmed?: boolean): Promise<SaveResult> {
+    if (!this.mayWriteOut(this.requestSnapshot(request), confirmed)) return { saved: false, reason: 'protected' }
     const picked = await dialog.showSaveDialog(win, { defaultPath: this.pdfName(request), filters: [{ name: 'PDF', extensions: ['pdf'] }] })
     if (picked.canceled || !picked.filePath) return { saved: false, reason: 'cancelled' }
     const target = /\.pdf$/i.test(picked.filePath) ? picked.filePath : `${picked.filePath}.pdf`
@@ -315,7 +330,8 @@ export class SnapshotHost {
    * Hands a read-only copy of a file to an application the user picks. On Windows and macOS that is the system's own dialog. On Linux the viewer shows
    * the choice itself (`linuxChoices`: the desktop's chooser would open behind the window on Wayland) and waits for `openWithApp` or `openWithCancel`.
    */
-  private async openWith(id: string, name: string): Promise<OpenWithResult> {
+  private async openWith(id: string, name: string, confirmed?: boolean): Promise<OpenWithResult> {
+    if (!this.mayWriteOut(id, confirmed)) return { opened: false, reason: 'protected' }
     const staged = await stageFile(this.registry, id, name, os.tmpdir()).catch((err: Error) => ({ error: 'error' as const, message: err.message }))
     if ('error' in staged) return { opened: false, reason: staged.error === 'risky' ? 'unsafe' : staged.error === 'no-file' ? 'no-file' : 'error', ...('message' in staged ? { message: staged.message } : {}) }
     this.staged.add(staged.dir)
@@ -435,8 +451,13 @@ export class SnapshotHost {
       const read = await this.registry.read(id, name, BINARY_LIMIT)
       return 'bytes' in read ? { bytes: new Uint8Array(read.bytes) } : read
     })
-    handle('wsnp:save-as', (win, id: unknown, name: unknown): Promise<SaveResult> | SaveResult =>
-      typeof id === 'string' && typeof name === 'string' ? this.save(win, id, name) : { saved: false, reason: 'error' })
+    handle('wsnp:unlock', async (_win, file: unknown, password: unknown): Promise<OpenResult> => {
+      if (typeof file !== 'string' || typeof password !== 'string' || !password || password.length > MAX_PASSWORD) return { ok: false, path: typeof file === 'string' ? file : '', issues: [{ code: 'wrong-password' }], omitted: 0 }
+      const [result] = await this.openPaths([file], password)
+      return result
+    })
+    handle('wsnp:save-as', (win, id: unknown, name: unknown, confirmed: unknown): Promise<SaveResult> | SaveResult =>
+      typeof id === 'string' && typeof name === 'string' ? this.save(win, id, name, confirmed === true) : { saved: false, reason: 'error' })
     handle('wsnp:verify', (win, id: unknown) => (typeof id === 'string' ? this.verify(win, id) : undefined))
     handle('wsnp:open-external', (_win, url: unknown) => {
       if (typeof url === 'string' && WEB_LINK.test(url)) this.openExternal(url)
@@ -451,6 +472,7 @@ export class SnapshotHost {
     })
     handle('wsnp:zip-extract', async (win, id: unknown, zipPath: unknown, names: unknown, options: unknown): Promise<ExtractResult> => {
       if (typeof id !== 'string' || typeof zipPath !== 'string' || !Array.isArray(names) || names.length > 50_000 || !names.every((n) => typeof n === 'string')) return { error: 'no-file' }
+      if (!this.mayWriteOut(id, (options as { confirmed?: unknown } | null)?.confirmed)) return { error: 'protected' }
       return extractSelection(this.registry, id, zipPath, names as string[], {
         file: async (defaultName) => {
           const picked = await dialog.showSaveDialog(win, { defaultPath: defaultName })
@@ -478,19 +500,19 @@ export class SnapshotHost {
       const r = request as Record<string, unknown> | null
       if (r?.kind === 'snapshot' && typeof r.id === 'string') return { kind: 'snapshot', id: r.id }
       if ((r?.kind === 'image' || r?.kind === 'html') && typeof r.id === 'string' && typeof r.path === 'string') return { kind: r.kind, id: r.id, path: r.path }
-      if (r?.kind === 'text' && typeof r.title === 'string' && typeof r.text === 'string' && r.text.length <= MAX_COPY) return { kind: 'text', title: r.title, text: r.text, ...(typeof r.name === 'string' ? { name: r.name.slice(0, 300) } : {}) }
+      if (r?.kind === 'text' && typeof r.title === 'string' && typeof r.text === 'string' && r.text.length <= MAX_COPY) return { kind: 'text', title: r.title, text: r.text, ...(typeof r.name === 'string' ? { name: r.name.slice(0, 300) } : {}), ...(typeof r.snapshotId === 'string' ? { snapshotId: r.snapshotId } : {}) }
       return null
     }
-    handle('wsnp:print', (win, request: unknown): Promise<PrintResult> | PrintResult => {
+    handle('wsnp:print', (win, request: unknown, confirmed: unknown): Promise<PrintResult> | PrintResult => {
       const valid = asPrintRequest(request)
-      return valid ? this.print(win, valid) : { printed: false, reason: 'unsupported' }
+      return valid ? this.print(win, valid, confirmed === true) : { printed: false, reason: 'unsupported' }
     })
-    handle('wsnp:save-pdf', (win, request: unknown): Promise<SaveResult> | SaveResult => {
+    handle('wsnp:save-pdf', (win, request: unknown, confirmed: unknown): Promise<SaveResult> | SaveResult => {
       const valid = asPrintRequest(request)
-      return valid ? this.savePdf(win, valid) : { saved: false, reason: 'error', message: 'This cannot be saved as a PDF.' }
+      return valid ? this.savePdf(win, valid, confirmed === true) : { saved: false, reason: 'error', message: 'This cannot be saved as a PDF.' }
     })
     handle('wsnp:save-converted', (win, id: unknown): Promise<SaveResult> | SaveResult => (typeof id === 'string' ? this.saveConverted(win, id) : { saved: false, reason: 'error' }))
-    handle('wsnp:open-with', (_win, id: unknown, name: unknown): Promise<OpenWithResult> | OpenWithResult => (typeof id === 'string' && typeof name === 'string' ? this.openWith(id, name) : { opened: false, reason: 'no-file' }))
+    handle('wsnp:open-with', (_win, id: unknown, name: unknown, confirmed: unknown): Promise<OpenWithResult> | OpenWithResult => (typeof id === 'string' && typeof name === 'string' ? this.openWith(id, name, confirmed === true) : { opened: false, reason: 'no-file' }))
     handle('wsnp:open-with-app', (_win, token: unknown, appId: unknown, always: unknown): Promise<OpenWithResult> | OpenWithResult => (typeof token === 'string' && typeof appId === 'string' ? this.openWithApp(token, appId, always === true) : { opened: false, reason: 'no-file' }))
     handle('wsnp:open-with-cancel', (_win, token: unknown) => (typeof token === 'string' ? this.openWithCancel(token) : undefined))
     handle('wsnp:reveal', (_win, id: unknown) => {
