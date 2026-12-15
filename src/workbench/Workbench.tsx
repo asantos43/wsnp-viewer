@@ -1,5 +1,6 @@
-import type { Chooser, OpenResult, OpenWithResult, SaveResult } from '@core/api.ts'
-import { commandFor, type CommandName } from '@core/shortcuts.ts'
+import type { Chooser, OpenResult, OpenWithResult, SaveResult, UpgradeTarget } from '@core/api.ts'
+import { commandFor } from '@core/shortcuts.ts'
+import type { UpgradeChoice, UpgradeListing, UpgradeOutcome } from '@core/upgrade/types.ts'
 import { Allotment } from 'allotment'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useI18n } from '@/i18n/context.tsx'
@@ -7,7 +8,7 @@ import { basename } from '@/lib/format.ts'
 import { readStored, writeStored } from '@/lib/storage.ts'
 import { refusalNotice } from '@/state/messages.ts'
 import { useNotifications } from '@/state/notifications.ts'
-import { empty, isHeldBack, isSnapshotTab, reduce, released, snapshotKey } from '@/state/workspace.ts'
+import { empty, isHeldBack, isSnapshotTab, reduce, rekeyed, released, snapshotKey } from '@/state/workspace.ts'
 import { emptyHistory, step, visit, type History } from '@/state/history.ts'
 import { isSession, keyOfEntry, sessionOf, type Session } from '@/state/session.ts'
 import { reopenSession, svgView } from '@/state/setting.ts'
@@ -34,9 +35,10 @@ import { SideBar } from './SideBar.tsx'
 import { StatusBar } from './StatusBar.tsx'
 import type { Signers } from './signature.ts'
 import { TitleBar } from './TitleBar.tsx'
-import { activeTabOf, canFind, canPrint, canSaveWsnp, printRequestOf, zoomTargetOf } from './availability.ts'
+import { activeTabOf, canFind, canPrint, canSaveWsnp, printRequestOf, upgradeTargetOf, zoomTargetOf } from './availability.ts'
 import { shortcut } from './commands.ts'
-import { isMac, platform, type Commands } from './commands.ts'
+import { isMac, platform, type AppCommand, type Commands } from './commands.ts'
+import { UpgradeDialog } from './UpgradeDialog.tsx'
 
 const SIDE_BAR_WIDTH = 300
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -244,6 +246,69 @@ export function Workbench() {
     [api, notify, t],
   )
 
+  // ---- upgrading snapshots: which are out of date, the dialog, and showing the new file where the old one was
+  const [outdated, setOutdated] = useState<Record<string, true>>({})
+  const looked = useRef(new Set<string>())
+  useEffect(() => {
+    for (const { id, converted } of Object.values(ws.snapshots)) {
+      if (converted || looked.current.has(id)) continue
+      looked.current.add(id)
+      // Failing to look is not worth a message: "Upgrade…" says what is wrong with the file when asked.
+      void api?.upgrade.check(id).then(
+        (found) => found && found.status !== 'refused' && found.outdated && setOutdated((all) => ({ ...all, [id]: true })),
+        () => {},
+      )
+    }
+  }, [ws.snapshots, api])
+
+  const [upgrade, setUpgrade] = useState<{ request: number; listing: UpgradeListing | null } | null>(null)
+  const upgradeRequest = useRef(0)
+  const upgradeOpen = useRef(false)
+  upgradeOpen.current = upgrade !== null
+  const startUpgrade = useCallback(
+    (target: UpgradeTarget) => {
+      // One at a time: the list of an earlier look is forgotten by a new one.
+      if (!api || upgradeOpen.current) return
+      upgradeOpen.current = true
+      const request = ++upgradeRequest.current
+      setUpgrade({ request, listing: null })
+      const shown = (listing: UpgradeListing | null) => request === upgradeRequest.current && setUpgrade(listing ? { request, listing } : null)
+      void api.upgrade.plan(target).then(shown, (error: Error) => {
+        shown(null)
+        notify({ level: 'error', text: t('upgrade.planFailed', { message: error.message }) })
+      })
+    },
+    [api, notify, t],
+  )
+  const closeUpgrade = useCallback(() => {
+    upgradeRequest.current++
+    setUpgrade(null)
+  }, [])
+  const runUpgrade = useCallback(
+    async (token: string, choice: UpgradeChoice): Promise<UpgradeOutcome> => {
+      const { outcome, reopened } = await api!.upgrade.run(token, choice)
+      // The main process closed what showed the file, to replace it; the tabs now show what is there.
+      for (const { old, result } of reopened) {
+        if (!result.ok) {
+          dispatch({ type: 'close', key: snapshotKey(old) })
+          notify(refusalNotice(t, result))
+          continue
+        }
+        const { id } = result.snapshot
+        if (!wsNow.current.snapshots[old]) {
+          // Closed meanwhile: nothing wants the new one.
+          if (!result.already) void api!.close(id)
+          continue
+        }
+        setZooms((all) => Object.fromEntries(Object.entries(all).map(([key, zoom]) => [rekeyed(key, old, id), zoom])))
+        dispatch({ type: 'snapshot-replaced', oldId: old, snapshot: result.snapshot })
+        if (!result.already) void api!.verify(id)
+      }
+      return outcome
+    },
+    [api, notify, t],
+  )
+
   // ---- Go Back and Go Forward walk through the tabs visited
   const historyNow = useRef(history)
   historyNow.current = history
@@ -364,7 +429,7 @@ export function Workbench() {
   const wsNow = useRef(ws)
   wsNow.current = ws
   const run = useCallback(
-    (command: CommandName | 'cycleEnd' | 'showAbout' | 'copy' | 'savePdf' | 'saveAsWsnp') => {
+    (command: AppCommand) => {
       const current = wsNow.current
       if (command === 'toggleSideBar') return toggleSideBar()
       if (command === 'openSettings') return dispatch({ type: 'open-settings' })
@@ -375,6 +440,12 @@ export function Workbench() {
       if (command === 'print') return void printTab()
       if (command === 'savePdf') return void savePdfTab()
       if (command === 'saveAsWsnp') return void (current.active && canSaveWsnp(current) ? saveConverted(activeTabOf(current)!.snapshotId) : undefined)
+      if (command === 'upgrade') {
+        const id = upgradeTargetOf(current)
+        return id ? startUpgrade({ snapshot: id }) : undefined
+      }
+      if (command === 'upgradeFiles') return startUpgrade('files')
+      if (command === 'upgradeFolder') return startUpgrade('folder')
       if (command === 'quickOpen') return current.snapshots && Object.keys(current.snapshots).length ? setQuick('files') : undefined
       if (command === 'commandPalette') return setQuick('commands')
       if (command === 'goBack') return go(-1)
@@ -402,7 +473,7 @@ export function Workbench() {
         if (tab) dispatch({ type: 'activate', key: tab.key })
       }
     },
-    [api, handleResults, toggleSideBar, copySelection, printTab, savePdfTab, saveConverted, go, zoomTab],
+    [api, handleResults, toggleSideBar, copySelection, printTab, savePdfTab, saveConverted, startUpgrade, go, zoomTab],
   )
 
   useEffect(() => {
@@ -418,7 +489,7 @@ export function Workbench() {
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
-    const off = api?.onCommand((command) => run(command as CommandName | 'cycleEnd' | 'showAbout' | 'copy' | 'savePdf' | 'saveAsWsnp'))
+    const off = api?.onCommand((command) => run(command as AppCommand))
     return () => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKeyUp)
@@ -462,6 +533,9 @@ export function Workbench() {
       print: () => run('print'),
       savePdf: () => run('savePdf'),
       saveAsWsnp: () => run('saveAsWsnp'),
+      upgrade: () => run('upgrade'),
+      upgradeFiles: () => run('upgradeFiles'),
+      upgradeFolder: () => run('upgradeFolder'),
       quickOpen: () => run('quickOpen'),
       commandPalette: () => run('commandPalette'),
       goBack: () => go(-1),
@@ -485,6 +559,7 @@ export function Workbench() {
       canFind: canFind(ws),
       canPrint: canPrint(ws),
       canSaveWsnp: canSaveWsnp(ws),
+      canUpgrade: upgradeTargetOf(ws) !== undefined,
       hasSnapshots: Object.keys(ws.snapshots).length > 0,
       canGoBack: step(history, -1, new Set(ws.tabs.map((tab) => tab.key)), ws.active) !== null,
       canGoForward: step(history, 1, new Set(ws.tabs.map((tab) => tab.key)), ws.active) !== null,
@@ -527,7 +602,7 @@ export function Workbench() {
               <SideBar ws={ws} dispatch={dispatch} actions={sideBarActions} signers={signers} />
             </Allotment.Pane>
             <Allotment.Pane minSize={200}>
-              <EditorGroup zooms={zooms} onSaveConverted={(id) => void saveConverted(id)} onNotify={notify} onViewEntry={(snapshotId, zipPath, entry) => dispatch({ type: 'open-file', snapshotId, path: innerPath(zipPath, entry.name), keep: true, size: entry.size })} find={find} onCloseFind={() => setFind((f) => ({ ...f, open: false }))} ws={ws} dispatch={dispatch} onSaveFile={saveFile} onReveal={(id) => void api?.reveal(id)} onCopy={copy} onOpenExternal={openExternal} signers={signers} onTrust={trustSigner} onForget={forgetSigner} theme={setting} setTheme={setSetting} />
+              <EditorGroup zooms={zooms} outdated={outdated} onUpgrade={(id) => startUpgrade({ snapshot: id })} onSaveConverted={(id) => void saveConverted(id)} onNotify={notify} onViewEntry={(snapshotId, zipPath, entry) => dispatch({ type: 'open-file', snapshotId, path: innerPath(zipPath, entry.name), keep: true, size: entry.size })} find={find} onCloseFind={() => setFind((f) => ({ ...f, open: false }))} ws={ws} dispatch={dispatch} onSaveFile={saveFile} onReveal={(id) => void api?.reveal(id)} onCopy={copy} onOpenExternal={openExternal} signers={signers} onTrust={trustSigner} onForget={forgetSigner} theme={setting} setTheme={setSetting} />
             </Allotment.Pane>
           </Allotment>
         </div>
@@ -576,6 +651,7 @@ export function Workbench() {
           }}
         />
       ) : null}
+      {upgrade ? <UpgradeDialog key={upgrade.request} listing={upgrade.listing} onRun={runUpgrade} onClose={closeUpgrade} /> : null}
       <ContextMenu menu={pageMenu} onClose={() => setPageMenu(null)} />
       <LinkTooltip hover={linkHover} />
       <Notifications notifications={notifications} onDismiss={dismiss} />

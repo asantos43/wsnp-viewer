@@ -50,6 +50,7 @@ function fakeApi(initial: OpenResult[] = []) {
     onPageContext: (l: (at: { snapshotId: string; x: number; y: number; hasSelection: boolean }) => void) => (listeners.pageContext.add(l), () => void listeners.pageContext.delete(l)),
     appInfo: vi.fn(async () => ({ name: 'WSNP Viewer', version: '1.2.3', electron: '44.5.0', chrome: '152.0', node: '24.1.0', platform: 'linux', arch: 'x64', licence: 'MIT', notices: '# Third-party notices\n\nreact 19 MIT' })),
     reveal: vi.fn(async (_id: string) => {}),
+    upgrade: { check: vi.fn(async (_id: string): Promise<unknown> => null), plan: vi.fn(async (_target: unknown): Promise<unknown> => null), run: vi.fn(async (_token: string, _choice: unknown): Promise<unknown> => ({ outcome: { state: 'upgraded' }, reopened: [] })) },
     recent: { list: vi.fn(async () => ['/home/me/a.wsnp']), clear: vi.fn(async () => {}) },
     session: { load: vi.fn(async () => storedSession), save: vi.fn(async (value: unknown) => void (storedSession = value)) },
     signers: { list: vi.fn(async (): Promise<Record<string, { name?: string }>> => ({})), trust: vi.fn(async (_fingerprint: string, _name?: string) => {}), forget: vi.fn(async (_fingerprint: string) => {}) },

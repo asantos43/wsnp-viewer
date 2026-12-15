@@ -66,3 +66,10 @@ export function canSaveWsnp(ws: Workspace): boolean {
   const tab = activeTabOf(ws)
   return Boolean(tab && ws.snapshots[tab.snapshotId]?.converted)
 }
+
+/** The snapshot of the tab on screen is a file of its own, not a converted ZIP: the one "Upgrade…" acts on. */
+export function upgradeTargetOf(ws: Workspace): string | undefined {
+  const tab = activeTabOf(ws)
+  const snapshot = tab && ws.snapshots[tab.snapshotId]
+  return snapshot && !snapshot.converted ? snapshot.id : undefined
+}
