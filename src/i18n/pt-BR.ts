@@ -117,7 +117,7 @@ export const ptBR: Record<MessageKey, string> = {
   'issue.unsafe-path': 'Uma entrada tem um nome inseguro ({path}).',
   'issue.path-clash': 'Duas entradas têm nomes que só diferem em maiúsculas e minúsculas ({path}).',
   'issue.not-wsnp': 'Este ZIP não é um snapshot WSNP.',
-  'issue.application': 'Ele contém um aplicativo que este visualizador ainda não consegue executar.',
+  'issue.application': 'É um arquivo .wsnpx (uma cópia preenchida ou um aplicativo), que este visualizador ainda não abre.',
   'issue.protected': 'Ele é protegido por senha, e esta versão ainda não abre arquivos protegidos.',
   'issue.newer-version': 'Ele foi feito por uma versão mais nova do formato do que este visualizador entende.',
   'issue.no-manifest': 'Ele não tem manifest.json, a lista que descreve o snapshot.',

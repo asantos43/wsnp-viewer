@@ -115,7 +115,7 @@ export const en = {
   'issue.unsafe-path': 'An entry has an unsafe name ({path}).',
   'issue.path-clash': 'Two entries have names that differ only in upper and lower case ({path}).',
   'issue.not-wsnp': 'This ZIP is not a WSNP snapshot.',
-  'issue.application': 'It contains an application this viewer can’t run yet.',
+  'issue.application': 'It is a .wsnpx file (a filled-in copy or an application), which this viewer can’t open yet.',
   'issue.protected': 'It is password-protected, and this version can’t open protected files yet.',
   'issue.newer-version': 'It was made by a newer version of the format than this viewer understands.',
   'issue.no-manifest': 'It has no manifest.json, the list that describes the snapshot.',

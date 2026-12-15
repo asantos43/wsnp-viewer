@@ -13,13 +13,22 @@ All notable changes to the WSNP Viewer are written here. The format follows
 
 ### Security
 
+- **No script a file carries runs any more** (draft `draft-santos-wsnp-format-01`, Section 7.1): not one of `_wsnp/`, not another `.js`, not an inline script, an event handler attribute or a `javascript:` address. The policy of a snapshot's files is `script-src 'none'`. A page that relied on a script of its own for more than the standard behaviours (for example a file converted from an older tool) now shows as it was recorded, without that.
+- A web or mail address opens outside the viewer only when it is the one of a link the user clicked: a page that goes somewhere by itself opens nothing. A snapshot's frame cannot be taken to another open snapshot. DNS prefetching is turned off on the answers that carry a snapshot's files.
 - A snapshot can no longer use WebRTC to reach another machine, and the application looks up no server name. The page's policy and the request filter do not cover these.
 - Build and test tools updated for `npm audit` findings (development dependencies only): cross-spawn, happy-dom, source-map-js, undici, vite and ws, and tar 8 for its high-severity advisories (`overrides` in `package.json`, with node-gyp 13, the first release made for tar 8). Building a native module now asks for Node.js 22.22.2 or 24.15.0 or newer.
 - js-beautify's own dependencies, editorconfig 4 and glob 15 (`overrides` in `package.json`), past `npm audit` findings no compatible update reaches. Neither ships in the application.
 - Hardening: the session and the navigation guard now refuse the interface to any frame, on top of the page policies that already block it.
 
+### Added
+
+- The standard behaviours of the format run by the viewer's own code, in the pages saved with them: tabs, collapsible sections, menus, dialogs, carousels and galleries (also right to left, and by spreads of two pictures), sliders, a picture viewer, editors, split panes. The code is PageKeep's offline modules, vendored (`vendor/pagekeep-offline/`), with what the specification asks for around them.
+- Basic actions (Section 7.3): an element with `data-wsnp-click` shows, hides, restyles, steps through a group or puts a recorded fragment in a region, by mouse and by keyboard.
+
 ### Changed
 
+- A `.wsnpx` is refused in words that say what it is: a filled-in copy or an application.
+- A mail link (`mailto:`) clicked in a page opens in the mail program, instead of leaving an error page in the frame. A link that cannot lead anywhere (`tel:`, or a web link inside a frame written in the page) keeps the page as it is.
 - On Linux, the end-to-end tests run on a virtual screen (a headless mutter), so their windows no longer open over the desktop (`e2e/hidden-screen.ts`; `WSNP_E2E_SHOW=1` shows them). The tests that click in a snapshot's page right after it opens wait until it takes the mouse (`e2e/frame.ts`): such a click was now and then lost.
 - Electron 45, and the newer versions of the build and test tools (Dependabot). The Node.js types stay at 24, the version Electron carries, and Dependabot no longer offers a new major of them.
 - The validator follows the Internet-Draft of the format (`draft-santos-wsnp-format-00`, in `wsnp-format`): a file whose entries add up to more than 4 294 967 295 bytes uncompressed, or whose `manifest.json` is over 64 MiB, is refused as too large, and every record of `files` needs its `source`. PageKeep and this viewer's conversion already write files that pass. The reference tools in `tests/` were copied again from PageKeep.

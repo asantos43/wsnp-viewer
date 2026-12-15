@@ -79,7 +79,8 @@ The conversion never contacts the network, and never changes the original ZIP.
 ## 4. Opening a ZIP without converting
 
 The viewer converts to a temporary `.wsnp` (`core/convert/pagekeep.ts`; the folder goes away when the snapshot is closed) and shows the result, because a page with an inline script cannot be shown under the
-strict Content Security Policy of `FORMAT.md` section 10. A bar says it is a PageKeep ZIP and offers **Save as .wsnp**.
+strict Content Security Policy of `FORMAT.md` section 10. No script of the converted file runs either: a page that loads one of `_wsnp/` gets the viewer's own standard
+behaviours, so what the moved script did beyond those is not done. A bar says it is a PageKeep ZIP and offers **Save as .wsnp**.
 
 ### What is implemented
 
