@@ -21,7 +21,7 @@ export function InfoPanel({ snapshot, signers, onOpenExternal, onShowAll }: { sn
     [t('info.viewport'), m.converted_from ? t('info.notRecorded') : `${m.viewport.width} × ${m.viewport.height}${m.viewport.device_pixel_ratio && m.viewport.device_pixel_ratio !== 1 ? ` @${m.viewport.device_pixel_ratio}x` : ''}`],
     ...(m.source.language ? ([[t('info.language'), m.source.language]] as [string, React.ReactNode][]) : []),
     ...(m.converted_from ? ([[t('info.convertedFrom'), `${m.converted_from.format} (${m.converted_from.tool})`]] as [string, React.ReactNode][]) : []),
-    [t('metadata.signature'), describeSignature(t, snapshot.signature, signers).short],
+    [t('metadata.signature'), describeSignature(t, snapshot.signature, signers, snapshot).short],
     [t('info.file'), <span key="f" className="break-all">{snapshot.path}</span>],
   ]
   return (

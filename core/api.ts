@@ -1,6 +1,7 @@
 import type { ExtractResult } from './extract.ts'
 import type { SnapshotInfo } from './snapshots.ts'
 import type { ZipEntryInfo } from './zip.ts'
+import type { UpgradeChoice, UpgradeListing, UpgradeOutcome } from './upgrade/types.ts'
 import type { IntegrityReport, Issue } from './validate/index.ts'
 
 /** What the main process offers the interface (through the preload). Plain data only: nothing here can read an archive. */
@@ -40,6 +41,15 @@ export type OpenWithResult =
   | { opened: false; reason: 'cancelled' | 'unsafe' | 'no-file' | 'error'; message?: string }
   /** Nothing opened yet: the interface shows this choice, and answers with `openWithApp` or `openWithCancel`. */
   | { choose: Chooser }
+
+/** What to upgrade: a snapshot that is open, or what the user picks in the file dialog. */
+export type UpgradeTarget = { snapshot: string } | 'files' | 'folder'
+
+export interface UpgradeRun {
+  outcome: UpgradeOutcome
+  /** The snapshots that showed the file, closed to replace it, and how each opened again. */
+  reopened: { old: string; result: OpenResult }[]
+}
 
 export interface AppInfo {
   name: string
@@ -106,6 +116,16 @@ export interface WsnpApi {
   savePdf(request: PrintRequest): Promise<SaveResult>
   /** A ZIP saved by PageKeep was converted to show it: asks where to save the `.wsnp`, after the file passes the checks of the format. */
   saveConverted(id: string): Promise<SaveResult>
+  /**
+   * Replaces a snapshot's scripts with the ones this viewer carries and signs the file with the viewer's key; the old file
+   * goes to the system trash. The interface never names a path and never gets the key.
+   */
+  upgrade: {
+    /** Looks at the files to upgrade; null when the file dialog was cancelled. */
+    plan(target: UpgradeTarget): Promise<UpgradeListing | null>
+    /** Upgrades one file of the last `plan`. */
+    run(token: string, choice: UpgradeChoice): Promise<UpgradeRun>
+  }
   /** Opens a file of a snapshot with an application the system asks the user to choose (a copy of the file is handed over, read-only). */
   openWith(id: string, path: string): Promise<OpenWithResult>
   /** The application chosen in the viewer's own chooser; `always` makes it the default for the type. */

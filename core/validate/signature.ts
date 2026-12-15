@@ -48,9 +48,14 @@ const isBase64 = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z
 export async function verifySignature(archive: Archive): Promise<SignatureInfo> {
   if (!archive.get(SIGNATURE_ENTRY)) return { state: 'unsigned' }
   if ((archive.get(SIGNATURE_ENTRY)?.size ?? 0) > 16 * 1024) return { state: 'invalid', reason: 'unreadable' }
+  return checkSignature(await archive.read(SIGNATURE_ENTRY), await archive.read('manifest.json'))
+}
+
+/** Whether the bytes of a `signature.json` sign the bytes of a manifest (the file's own, or the one an upgrade kept). */
+export function checkSignature(signatureFile: Buffer, manifest: Buffer): Exclude<SignatureInfo, { state: 'unsigned' }> {
   let record: Record<string, unknown>
   try {
-    const parsed: unknown = JSON.parse((await archive.read(SIGNATURE_ENTRY)).toString('utf8'))
+    const parsed: unknown = JSON.parse(signatureFile.toString('utf8'))
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return { state: 'invalid', reason: 'unreadable' }
     record = parsed as Record<string, unknown>
   } catch {
@@ -63,7 +68,6 @@ export async function verifySignature(archive: Archive): Promise<SignatureInfo> 
   const signature = Buffer.from(record.signature, 'base64')
   if (publicKey.length !== KEY_BYTES[algorithm] || signature.length !== SIGNATURE_BYTES) return { state: 'invalid', reason: 'unreadable' }
 
-  const manifest = await archive.read('manifest.json')
   // The hash says which manifest was signed; a different manifest is one edited after signing.
   if (crypto.createHash('sha256').update(manifest).digest('hex') !== record.manifest_sha256.toLowerCase()) return { state: 'invalid', reason: 'manifest-mismatch' }
   let ok = false

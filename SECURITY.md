@@ -30,10 +30,19 @@ script that tries to reach the interface or another snapshot, a manifest that li
 | Be a PageKeep ZIP with scripts, handlers or references to the network | The conversion removes them (docs/PAGEKEEP-ZIP.md, section 3) and the result is shown under the same policy as any snapshot; **Save as .wsnp** only delivers a file that passes the viewer's validator, after every file's SHA-256 and the page scans. The temporary file is in a folder of its own, and is deleted when the snapshot closes. |
 | Get another application to run it (Open With…) | Only a read-only copy of one file, in a folder of its own, is handed to the application the user picks in the system's own chooser; a name that could run as a program (`.exe`, `.bat`, `.sh`, `.desktop`, `.jar`, `.lnk`…) is refused before anything is written, names are reduced to their last part with no separators or control characters, and the copy is removed at quit (and a stale one at start). On Linux only an application that the viewer's own dialog listed (from the desktop's `.desktop` files) can be launched, by the id the dialog gave, and only with the copy made for it. |
 | Use the script the viewer runs in a page (the zoom keys, the wheel, the link under the pointer) | It is a fixed text (`core/frameScript.ts`) run by the main process in the frame of a snapshot after it loads; it only listens for the zoom keys, the wheel with Control and the pointer over links, and posts a message to the interface, which accepts it only from the frame of the page on screen and only if it says a direction, a turn of the wheel, or an address (cut at 2000 characters) with a place. The address is drawn as plain text by the interface. A page can post the same messages, and all that comes of it is its own tab zooming, or a tooltip with its own words beside the pointer. |
+| Get a new, trusted-looking signature for altered content, by being upgraded | An upgrade checks every file's SHA-256 and size and the signature first, and refuses a file that fails; an unsigned file, or one signed by a key that is not trusted, needs the user's confirmation. The viewer's signature is always shown as "upgraded here", with the original signer (or none) beside it, never as a trusted capture. The new file is checked again before the old one is moved to the system trash; nothing is deleted for good. |
+| Use the upgrade to run code in the application, or to write elsewhere | The scripts written into a file come only from the viewer's own vendored copy of PageKeep's modules (`vendor/pagekeep-offline`); nothing in the file is executed, and the page is read as text. The interface names a file by the snapshot it has open or by a token the main process gave for a file the user picked, never by a path. |
 | Be a PDF with scripts | pdf.js draws it inside the interface with no scripting object: nothing of the PDF runs, and nothing is fetched. |
 
 **Not covered:** a computer that is already compromised; a signer who signs a page they faked before capturing it (a signature says which key signed, not who, nor that the page was true); a
-vulnerability in Chromium or Electron (see below).
+file altered while it was unsigned and then upgraded (the signature attests the upgrade only, and says so); a vulnerability in Chromium or Electron (see below).
+
+## The viewer's signing key
+
+The viewer signs the files it upgrades with an Ed25519 key of its own, one per installation (`signing-key.json` in the profile). The private half is encrypted with Electron's `safeStorage` (the keyring
+on Linux, the Keychain on macOS, DPAPI on Windows), is opened only in the main process, and never reaches the interface: the interface can ask for an upgrade of a file, not for a signature over bytes of its choosing.
+
+The protection is what the system gives. On **Linux without a keyring** `safeStorage` still "encrypts", with a key built into Chromium: any program of the user can then read the private half and sign as this viewer. The viewer says so before upgrading. On Windows, DPAPI protects the key from other users of the computer, not from other programs of the same user.
 
 ## Electron and Chromium
 

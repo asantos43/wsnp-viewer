@@ -1,8 +1,10 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { writePageKeepZip, writeRichWsnp, writeSampleWsnp } from '../fixtures/build.ts'
+import { ed25519Signer, fingerprintHex, signatureJson, writeSignedWsnp } from '../fixtures/sign.ts'
 import { writeZip } from './archive/writer.ts'
 import { infoOf, SnapshotRegistry } from './snapshots.ts'
 
@@ -179,6 +181,42 @@ describe('a ZIP saved by PageKeep', () => {
     if (!outcome.ok) throw new Error('did not open')
     expect(infoOf(outcome.snapshot).converted).toBeUndefined()
     expect(await registry.checkedConversion(outcome.snapshot.id)).toEqual({ error: 'not-converted' })
+    await registry.closeAll()
+  })
+})
+
+describe('what an upgraded snapshot says about itself', () => {
+  const own = ed25519Signer(Buffer.alloc(32, 3))
+  const earlier = ed25519Signer(Buffer.alloc(32, 4))
+  const page = { path: 'index.html', data: '<!doctype html><title>x</title>', type: 'text/html' }
+  const original = Buffer.from(JSON.stringify({ files: [{ path: 'index.html', sha256: crypto.createHash('sha256').update(page.data).digest('hex') }, { path: 'gone.txt', sha256: 'ab'.repeat(32) }] }))
+  const record = [
+    { path: '_wsnp/original/manifest.json', data: original, type: 'application/json' },
+    { path: '_wsnp/original/signature.json', data: signatureJson(earlier, original), type: 'application/json' },
+  ]
+
+  it('marks the signature as this viewer’s own only when it is made with its key, and reads the record of the capture', async () => {
+    const file = path.join(dir, 'upgraded.wsnp')
+    await writeSignedWsnp(file, [page, ...record], own)
+    const registry = new SnapshotRegistry({ ownFingerprint: async () => fingerprintHex(own) })
+    const outcome = await registry.openPath(file)
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome.issues))
+    expect(outcome.snapshot.own).toBe(true)
+    expect(outcome.snapshot.origin).toMatchObject({ matching: 1, total: 2, wasSigned: true, signer: { fingerprint: fingerprintHex(earlier) } })
+    await registry.closeAll()
+    const other = new SnapshotRegistry({ ownFingerprint: async () => fingerprintHex(earlier) })
+    const seen = await other.openPath(file)
+    if (!seen.ok) throw new Error('did not open')
+    expect(seen.snapshot.own).toBeUndefined()
+    await other.closeAll()
+  })
+
+  it('says nothing of the sort for a file that was never upgraded', async () => {
+    const registry = new SnapshotRegistry({ ownFingerprint: async () => fingerprintHex(own) })
+    const outcome = await registry.openPath(sample)
+    if (!outcome.ok) throw new Error('did not open')
+    expect(outcome.snapshot.own).toBeUndefined()
+    expect(outcome.snapshot.origin).toBeUndefined()
     await registry.closeAll()
   })
 })

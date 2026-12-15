@@ -50,6 +50,7 @@ function fakeApi(initial: OpenResult[] = []) {
     onPageContext: (l: (at: { snapshotId: string; x: number; y: number; hasSelection: boolean }) => void) => (listeners.pageContext.add(l), () => void listeners.pageContext.delete(l)),
     appInfo: vi.fn(async () => ({ name: 'WSNP Viewer', version: '1.2.3', electron: '44.5.0', chrome: '152.0', node: '24.1.0', platform: 'linux', arch: 'x64', licence: 'MIT', notices: '# Third-party notices\n\nreact 19 MIT' })),
     reveal: vi.fn(async (_id: string) => {}),
+    upgrade: { plan: vi.fn(async (_target: unknown): Promise<unknown> => null), run: vi.fn(async (_token: string, _choice: unknown): Promise<unknown> => ({ outcome: { state: 'upgraded' }, reopened: [] })) },
     recent: { list: vi.fn(async () => ['/home/me/a.wsnp']), clear: vi.fn(async () => {}) },
     session: { load: vi.fn(async () => storedSession), save: vi.fn(async (value: unknown) => void (storedSession = value)) },
     signers: { list: vi.fn(async (): Promise<Record<string, { name?: string }>> => ({})), trust: vi.fn(async (_fingerprint: string, _name?: string) => {}), forget: vi.fn(async (_fingerprint: string) => {}) },
@@ -1183,5 +1184,62 @@ describe('the zoom of a tab', () => {
     fireEvent.keyDown(window, { key: 'P', ctrlKey: true, shiftKey: true })
     fireEvent.change(within(screen.getByRole('dialog')).getByRole('combobox'), { target: { value: '>zoom in' } })
     expect(screen.getByText('No matching results')).toBeTruthy()
+  })
+})
+
+describe('upgrading from the workbench', () => {
+  const ready = { token: 'k1', name: 'a.wsnp', status: 'ready', title: 'Alpha', outdated: true, reader: null, signer: 'own' }
+  const listing = { items: [ready], keyProtection: 'os', supports: { rtl: true, pictureSides: true }, truncated: false }
+
+  async function withTwo() {
+    const fake = fakeApi([ok('a', 'Alpha'), ok('b', 'Beta')])
+    fake.api.upgrade.plan.mockResolvedValue(listing)
+    window.wsnp = fake.api
+    render(<I18nProvider language="en"><Workbench /></I18nProvider>)
+    await screen.findAllByRole('tab')
+    fireEvent.click(screen.getAllByRole('tab')[0])
+    return fake
+  }
+
+  it('upgrades the snapshot on screen from the menu, with no bar over the page, and shows the new file where the old one was', async () => {
+    const { api, emit } = await withTwo()
+    expect(screen.queryByRole('region', { name: /Upgrade/ })).toBeNull()
+    api.upgrade.run.mockResolvedValue({ outcome: { state: 'upgraded' }, reopened: [{ old: 'a', result: ok('a2', 'Alpha') }] })
+    await emit.command('upgrade')
+    expect(api.upgrade.plan).toHaveBeenCalledWith({ snapshot: 'a' })
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByRole('listitem', { name: 'a.wsnp' })
+    await act(async () => void fireEvent.click(within(dialog).getByRole('button', { name: 'Upgrade' })))
+    expect(api.upgrade.run).toHaveBeenCalledWith('k1', { acceptUntrusted: false })
+    expect([...document.querySelectorAll('iframe')].map((f) => f.getAttribute('src')).sort()).toEqual(['wsnp://a2/', 'wsnp://b/'])
+    expect(screen.getAllByRole('tab')).toHaveLength(2)
+    expect(screen.getByRole('tab', { selected: true }).textContent).toContain('Alpha')
+    expect(api.verify.mock.calls.map((c) => c[0])).toContain('a2')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('region', { name: /Upgrade/ })).toBeNull()
+  })
+
+  it('closes the tab and says why when what is there cannot be opened again', async () => {
+    const { api, emit } = await withTwo()
+    api.upgrade.run.mockResolvedValue({ outcome: { state: 'failed', step: 'rename', kept: '/x/a.part' }, reopened: [{ old: 'a', result: { ok: false, path: '/home/me/a.wsnp', issues: [{ code: 'not-zip' }], omitted: 0 } }] })
+    await emit.command('upgrade')
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByRole('listitem', { name: 'a.wsnp' })
+    await act(async () => void fireEvent.click(within(dialog).getByRole('button', { name: 'Upgrade' })))
+    expect(within(dialog).getByRole('listitem', { name: 'a.wsnp' }).textContent).toContain('/x/a.part')
+    expect(screen.getAllByRole('tab')).toHaveLength(1)
+    expect(screen.getByRole('alert').textContent).toContain('a.wsnp')
+  })
+
+  it('takes several files or a folder from the menu, and goes away when the choosing is cancelled', async () => {
+    const { api, emit } = await withTwo()
+    await emit.command('upgradeFolder')
+    expect(api.upgrade.plan).toHaveBeenLastCalledWith('folder')
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    api.upgrade.plan.mockResolvedValue(null)
+    await emit.command('upgradeFiles')
+    expect(api.upgrade.plan).toHaveBeenLastCalledWith('files')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 })

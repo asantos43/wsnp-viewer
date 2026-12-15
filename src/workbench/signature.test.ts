@@ -32,3 +32,26 @@ describe('describeSignature', () => {
     expect(describeSignature(translator('pt-BR'), { state: 'unsigned' }, {}).short).toBe('Sem assinatura')
   })
 })
+
+describe('the signature of an upgrade made by this viewer', () => {
+  const signer = { fingerprint: 'ef'.repeat(32), fingerprintShort: 'EFEF-EFEF' }
+  const origin = { matching: 3, total: 4, wasSigned: true, signer }
+
+  it('is never shown as a trusted capture, even when the user trusts the key', () => {
+    const view = describeSignature(t, valid, { [FP]: { name: 'Mine' } }, { own: true })
+    expect(view).toMatchObject({ level: 'own', short: 'Upgraded here' })
+    expect(view.text).toContain('not where the page came from')
+  })
+  it('says beside it who signed the capture, as far as the record shows', () => {
+    const about = { own: true as const, origin }
+    expect(describeSignature(t, valid, {}, about).short).toContain('original: unknown key')
+    expect(describeSignature(t, valid, { [signer.fingerprint]: { name: 'Ana' } }, about).short).toContain('original: Ana')
+    expect(describeSignature(t, valid, { [signer.fingerprint]: {} }, about).short).toContain('original: trusted key')
+    const none = { matching: 0, total: 0, wasSigned: false }
+    expect(describeSignature(t, valid, {}, { own: true, origin: none }).short).toContain('original: not signed')
+    expect(describeSignature(t, valid, {}, { own: true, origin: { ...none, wasSigned: true } }).short).toContain('original: no signer')
+  })
+  it('does not make a signature that fails look like its own', () => {
+    expect(describeSignature(t, { state: 'invalid', reason: 'bad-signature' }, {}, { own: true }).level).toBe('invalid')
+  })
+})

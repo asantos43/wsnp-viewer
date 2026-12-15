@@ -5,7 +5,9 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, webFrameMain, type IpcMainInvokeEvent, type Session, type WebContents, type WebFrameMain } from 'electron'
-import type { AppInfo, IntegrityEvent, OpenResult, OpenWithResult, PrintRequest, PrintResult, ReadResult, SaveResult, ZipList } from '../core/api.ts'
+import type { AppInfo, IntegrityEvent, OpenResult, OpenWithResult, PrintRequest, PrintResult, ReadResult, SaveResult, UpgradeRun, ZipList } from '../core/api.ts'
+import { wsnpFilesIn } from '../core/upgrade/session.ts'
+import type { UpgradeChoice, UpgradeListing } from '../core/upgrade/types.ts'
 import { extractSelection, type ExtractResult } from '../core/extract.ts'
 import { FRAME_SCRIPT } from '../core/frameScript.ts'
 import { BINARY_LIMIT, effectiveType, viewKind } from '../core/filekind.ts'
@@ -20,6 +22,7 @@ import { pdfOf, printContents, usingHtml } from './print.ts'
 import { removeStaged, removeStagedSync, stageFile, sweepStaged } from '../core/stage.ts'
 import { SCHEME, SnapshotView } from './snapshot-view.ts'
 import { UI_ORIGIN } from './ui-protocol.ts'
+import { Upgrades } from './upgrades.ts'
 
 const WEB_LINK = /^(https?|mailto):/i
 /** The most text the interface may put on the clipboard at once. */
@@ -32,7 +35,13 @@ const MAX_COPY = 16 * 2 ** 20
  * browser, and offers the interface what it may ask of the main process, over IPC that only the interface's own frame can use.
  */
 export class SnapshotHost {
-  readonly registry = new SnapshotRegistry({ generator: { name: 'WSNP Viewer', version: app.getVersion() } })
+  readonly registry = new SnapshotRegistry({ generator: { name: 'WSNP Viewer', version: app.getVersion() }, ownFingerprint: () => this.upgrades?.ownFingerprint() ?? Promise.resolve(undefined) })
+  /** Absent where no signing key has a place (the tests of the host). */
+  private readonly upgrades?: Upgrades
+  /** The snapshots closed by the upgrade that is running, so that their files are opened again. */
+  private released: { id: string; path: string }[] = []
+  /** Upgrades run one at a time: two of the same file must not cross. */
+  private upgrading: Promise<unknown> = Promise.resolve()
   /** Requests cancelled below the page, for the tests and the log. */
   readonly blocked: string[] = []
   private readonly integrity = new Map<string, AbortController>()
@@ -51,7 +60,8 @@ export class SnapshotHost {
   startup: Promise<unknown> = Promise.resolve()
   private readonly session: SessionStore
 
-  constructor(recent: RecentFiles, signers: SignerStore, session: SessionStore, openExternal: (url: string) => void = (url) => void shell.openExternal(url)) {
+  constructor(recent: RecentFiles, signers: SignerStore, session: SessionStore, openExternal: (url: string) => void = (url) => void shell.openExternal(url), signingKeyFile?: string) {
+    if (signingKeyFile) this.upgrades = new Upgrades(signingKeyFile, (fingerprint) => signers.isTrusted(fingerprint), (file) => this.releaseFile(file))
     this.recent = recent
     this.signers = signers
     this.session = session
@@ -369,6 +379,63 @@ export class SnapshotHost {
     this.staged.clear()
   }
 
+  private async closeSnapshot(id: string): Promise<void> {
+    this.integrity.get(id)?.abort()
+    this.integrity.delete(id)
+    await this.registry.close(id)
+  }
+
+  /** Closes the snapshot that shows `file`, which is about to be replaced. */
+  private async releaseFile(file: string): Promise<void> {
+    const real = (name: string) => fs.promises.realpath(name).catch(() => name)
+    const target = await real(file)
+    for (const id of this.registry.ids) {
+      const snapshot = this.registry.get(id)
+      // A converted ZIP is read from its own temporary copy: replacing a file does not touch it.
+      if (!snapshot || snapshot.converted || (await real(snapshot.path)) !== target) continue
+      this.released.push({ id, path: snapshot.path })
+      await this.closeSnapshot(id)
+    }
+  }
+
+  private async planUpgrade(win: BrowserWindow, target: unknown): Promise<UpgradeListing | null> {
+    if (!this.upgrades) return null
+    if (target === 'files') {
+      const picked = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'WSNP snapshot', extensions: ['wsnp'] }] })
+      return picked.canceled ? null : this.upgrades.plan(picked.filePaths)
+    }
+    if (target === 'folder') {
+      const picked = await dialog.showOpenDialog(win, { properties: ['openDirectory'] })
+      if (picked.canceled) return null
+      const found = await wsnpFilesIn(picked.filePaths[0]).catch(() => ({ paths: [], truncated: false }))
+      return this.upgrades.plan(found.paths, found.truncated)
+    }
+    const id = (target as { snapshot?: unknown } | null)?.snapshot
+    const snapshot = typeof id === 'string' ? this.registry.get(id) : undefined
+    return snapshot ? this.upgrades.plan([snapshot.path]) : null
+  }
+
+  private runUpgrade(token: unknown, choice: unknown): Promise<UpgradeRun> {
+    const next = this.upgrading.then(async (): Promise<UpgradeRun> => {
+      const c = (choice ?? {}) as { acceptUntrusted?: unknown; options?: { rtl?: unknown; pictureSides?: unknown } }
+      if (!this.upgrades || typeof token !== 'string') return { outcome: { state: 'failed', step: 'changed' }, reopened: [] }
+      const options: UpgradeChoice['options'] = {
+        ...(typeof c.options?.rtl === 'boolean' ? { rtl: c.options.rtl } : {}),
+        ...(typeof c.options?.pictureSides === 'boolean' ? { pictureSides: c.options.pictureSides } : {}),
+      }
+      this.released = []
+      const outcome = await this.upgrades.run(token, { acceptUntrusted: c.acceptUntrusted === true, options })
+      const reopened: UpgradeRun['reopened'] = []
+      for (const closed of this.released.splice(0)) {
+        const [result] = await this.openPaths([closed.path])
+        reopened.push({ old: closed.id, result })
+      }
+      return { outcome, reopened }
+    })
+    this.upgrading = next.catch(() => undefined)
+    return next
+  }
+
   /** At start: the copies an earlier session left (a crash), a day old or more. */
   sweepOldCopies(): Promise<number> {
     return sweepStaged(os.tmpdir(), 24 * 3_600_000)
@@ -425,11 +492,10 @@ export class SnapshotHost {
     })
     handle('wsnp:open-paths', (_win, paths: unknown) => (isPaths(paths) ? this.openPaths(paths) : []))
     handle('wsnp:close', async (_win, id: unknown) => {
-      if (typeof id !== 'string') return
-      this.integrity.get(id)?.abort()
-      this.integrity.delete(id)
-      await this.registry.close(id)
+      if (typeof id === 'string') await this.closeSnapshot(id)
     })
+    handle('wsnp:upgrade-plan', (win, target: unknown) => this.planUpgrade(win, target))
+    handle('wsnp:upgrade-run', (_win, token: unknown, choice: unknown) => this.runUpgrade(token, choice))
     handle('wsnp:read-file', async (_win, id: unknown, name: unknown): Promise<ReadResult> => {
       if (typeof id !== 'string' || typeof name !== 'string') return { error: 'no-file' }
       const read = await this.registry.read(id, name, BINARY_LIMIT)
