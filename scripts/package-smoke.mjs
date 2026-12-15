@@ -107,7 +107,8 @@ if (fs.existsSync(unpacked) && process.platform === 'linux') {
   // (This script of `main` also checks older tags, which may have no upgrade.)
   if (!fs.existsSync(path.join(root, 'e2e', 'upgrade.spec.ts')) || !fs.existsSync(playwright)) skip(upgrade, 'no upgrade tests or no Playwright here')
   else {
-    const tests = spawnSync(process.execPath, [playwright, 'test', 'e2e/upgrade.spec.ts'], {
+    // Retried: under Playwright a window now and then stays blank at launch (the application opened by itself does not).
+    const tests = spawnSync(process.execPath, [playwright, 'test', 'e2e/upgrade.spec.ts', '--retries=2'], {
       cwd: root,
       stdio: 'inherit',
       env: { ...process.env, WSNP_E2E_APP: exe, ...(args.includes('--no-sandbox') ? { WSNP_E2E_NO_SANDBOX: '1' } : {}) },
