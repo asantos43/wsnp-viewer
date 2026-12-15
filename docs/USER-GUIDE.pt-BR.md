@@ -32,7 +32,7 @@ Um arquivo que não pode ser aberto diz por quê, em palavras: por exemplo "feit
 
 - **Os comportamentos padrão** do formato (abas, seções recolhíveis, menus, caixas de diálogo, carrosséis, galerias, controles deslizantes, um visualizador de imagens,
   editores, painéis divididos), nas páginas salvas com eles, como as do PageKeep.
-- **Ações básicas** que uma página pede nos seus elementos: mostrar e esconder, mudar um estilo, avançar num grupo, colocar um trecho registrado numa região. Com o mouse e com o teclado.
+- **Ações básicas** que uma página pede nos seus elementos: mostrar e esconder, mudar um estilo, avançar num grupo, colocar um trecho registrado numa região. Elas começam num clique, na mudança de um campo (uma escolha, uma caixa de seleção), numa tecla que a página reserva (um atalho, ou Esc para fechar algo), ou no ponteiro, no foco do teclado ou num toque sobre um elemento (um menu, uma nota). Com o mouse, com o teclado e com o toque.
 - O que só um script do arquivo fazia (um cálculo, uma busca própria, uma animação) não acontece. Isso inclui páginas de arquivos feitos por ferramentas antigas cujo
   script fazia mais do que esses comportamentos: a página aparece como foi registrada.
 

@@ -32,7 +32,7 @@ A file that cannot be opened says why, in words: for example "made by a newer ve
 
 - **The standard behaviours** of the format (tabs, collapsible sections, menus, dialogs, carousels, galleries, sliders, a picture viewer, editors, split panes),
   in pages saved with them, such as PageKeep's.
-- **Basic actions** a page asks for on its elements: show and hide, change a style, step through a group, put a recorded piece in a region. By mouse and by keyboard.
+- **Basic actions** a page asks for on its elements: show and hide, change a style, step through a group, put a recorded piece in a region. They start from a click, a change of a field (a choice, a check box), a key the page binds (a shortcut, or Escape to close something), or the pointer, the keyboard focus or a tap on an element (a menu, a note). By mouse, by keyboard and by touch.
 - Anything else that only a script of the file did (a calculation, a search of its own, an animation) does not happen. This includes pages of files made by older
   tools whose script did more than these behaviours: the page is shown as recorded.
 
