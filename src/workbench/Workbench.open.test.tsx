@@ -1186,3 +1186,63 @@ describe('the zoom of a tab', () => {
     expect(screen.getByText('No matching results')).toBeTruthy()
   })
 })
+
+describe('upgrading from the workbench', () => {
+  const ready = { token: 'k1', name: 'a.wsnp', status: 'ready', title: 'Alpha', outdated: true, reader: null, signer: 'own' }
+  const listing = { items: [ready], keyProtection: 'os', supports: { rtl: true, pictureSides: true }, truncated: false }
+
+  async function withOutdated() {
+    const fake = fakeApi([ok('a', 'Alpha'), ok('b', 'Beta')])
+    fake.api.upgrade.check.mockImplementation(async (id: string) => (id === 'a' ? { status: 'ready', title: 'Alpha', outdated: true, reader: null, signer: 'own' } : null))
+    fake.api.upgrade.plan.mockResolvedValue(listing)
+    window.wsnp = fake.api
+    render(<I18nProvider language="en"><Workbench /></I18nProvider>)
+    await screen.findAllByRole('tab')
+    fireEvent.click(screen.getAllByRole('tab')[0])
+    return fake
+  }
+
+  it('offers the upgrade over an outdated snapshot only, and shows the new file where the old one was', async () => {
+    const { api } = await withOutdated()
+    fireEvent.click(screen.getAllByRole('tab')[1])
+    expect(screen.queryByRole('region', { name: /Upgrade/ })).toBeNull()
+    fireEvent.click(screen.getAllByRole('tab')[0])
+    api.upgrade.run.mockResolvedValue({ outcome: { state: 'upgraded' }, reopened: [{ old: 'a', result: ok('a2', 'Alpha') }] })
+    fireEvent.click(within(await screen.findByRole('region', { name: /Upgrade/ })).getByRole('button'))
+    expect(api.upgrade.plan).toHaveBeenCalledWith({ snapshot: 'a' })
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByRole('listitem', { name: 'a.wsnp' })
+    await act(async () => void fireEvent.click(within(dialog).getByRole('button', { name: 'Upgrade' })))
+    expect(api.upgrade.run).toHaveBeenCalledWith('k1', { acceptUntrusted: false })
+    expect([...document.querySelectorAll('iframe')].map((f) => f.getAttribute('src')).sort()).toEqual(['wsnp://a2/', 'wsnp://b/'])
+    expect(screen.getAllByRole('tab')).toHaveLength(2)
+    expect(screen.getByRole('tab', { selected: true }).textContent).toContain('Alpha')
+    expect(api.verify.mock.calls.map((c) => c[0])).toContain('a2')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('region', { name: /Upgrade/ })).toBeNull()
+  })
+
+  it('closes the tab and says why when what is there cannot be opened again', async () => {
+    const { api } = await withOutdated()
+    api.upgrade.run.mockResolvedValue({ outcome: { state: 'failed', step: 'rename', kept: '/x/a.part' }, reopened: [{ old: 'a', result: { ok: false, path: '/home/me/a.wsnp', issues: [{ code: 'not-zip' }], omitted: 0 } }] })
+    fireEvent.click(within(await screen.findByRole('region', { name: /Upgrade/ })).getByRole('button'))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByRole('listitem', { name: 'a.wsnp' })
+    await act(async () => void fireEvent.click(within(dialog).getByRole('button', { name: 'Upgrade' })))
+    expect(within(dialog).getByRole('listitem', { name: 'a.wsnp' }).textContent).toContain('/x/a.part')
+    expect(screen.getAllByRole('tab')).toHaveLength(1)
+    expect(screen.getByRole('alert').textContent).toContain('a.wsnp')
+  })
+
+  it('takes several files or a folder from the menu, and goes away when the choosing is cancelled', async () => {
+    const { api, emit } = await withOutdated()
+    await emit.command('upgradeFolder')
+    expect(api.upgrade.plan).toHaveBeenLastCalledWith('folder')
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    api.upgrade.plan.mockResolvedValue(null)
+    await emit.command('upgradeFiles')
+    expect(api.upgrade.plan).toHaveBeenLastCalledWith('files')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+})
