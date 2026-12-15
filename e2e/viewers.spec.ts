@@ -222,6 +222,7 @@ test.describe('PDFs', () => {
     page.on('console', (message) => message.type() === 'error' && failures.push(message.text()))
     await openFile(page, ['assets', 'files'], 'handbook.pdf')
     await expect(page.locator('[data-page="1"] .textLayer')).toContainText('Harbor handbook')
-    expect(failures.filter((f) => !/woff2|font/i.test(f))).toEqual([])
+    // (The script of the file is refused by the policy, as every script of a file is.)
+    expect(failures.filter((f) => !/woff2|font|_wsnp\/offline\.js/i.test(f))).toEqual([])
   })
 })

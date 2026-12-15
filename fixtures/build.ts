@@ -85,11 +85,12 @@ const generated = (path: string, type: string, data: Buffer | string): FixtureFi
 
 const SAMPLE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Harbor news</title>
 <link rel="stylesheet" href="assets/styles/site.css"></head><body>
-<h2 id="item">Item 1</h2><button id="next" type="button">Next</button>
+<div id="region"><h2 id="item">Item 1</h2></div><template id="second"><h2 id="item">Item 2</h2></template><button id="next" type="button" data-wsnp-click="swap #region #second">Next</button>
 <img id="logo" src="assets/images/logo.png" alt="">
 <a id="ext" href="https://example.com/more">more</a>
 <script src="_wsnp/offline.js"></script></body></html>`
 
+// (The file's own script: a viewer never runs it, so a page that shows `data-offline` is a failure.)
 const SAMPLE_JS = `document.documentElement.dataset.offline = 'ready';
 let i = 1;
 document.getElementById('next').onclick = () => { i++; document.getElementById('item').textContent = 'Item ' + i; };`
@@ -141,20 +142,20 @@ export const writeSampleWsnp = (path: string, options: WsnpOptions = {}) => writ
 
 const attribute = (html: string): string => html.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
 const FRAMED = '<p id="p">static</p><img id="i" src="assets/images/logo.png" alt=""><link rel="stylesheet" href="assets/styles/frame.css"><script src="_wsnp/offline.js"></script>'
-// Says what of the archive reached the document: the picture's width, the style, and (by saying anything) the script.
+// The file's own script, which would say so if it ran.
 const FRAMED_JS = `addEventListener('load', () => {
   const p = document.getElementById('p');
-  if (p) p.textContent = 'W' + document.getElementById('i').naturalWidth + (getComputedStyle(p).color === 'rgb(255, 0, 0)' ? ' styled' : ' bare');
+  if (p) p.textContent = 'a script of the file ran';
 });`
 
-/** A page with a frame written with `srcdoc`, as PageKeep saves them, and another inside that one: each takes a picture, a style and a script from the archive. */
+/** A page with a frame written with `srcdoc`, as PageKeep saves them, and another inside that one: each takes a picture and a style from the archive, and asks for a script of the file. */
 export function srcdocFiles(): FixtureFile[] {
   const inner = `<!doctype html>${FRAMED}`
   const outer = `<!doctype html>${FRAMED}<iframe id="inner" width="400" height="160" srcdoc="${attribute(inner)}"></iframe>`
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Frames</title></head><body><iframe id="outer" width="600" height="400" srcdoc="${attribute(outer)}"></iframe></body></html>`
   return [
     generated('index.html', 'text/html', html),
-    { path: 'assets/styles/frame.css', type: 'text/css', data: 'p{color:rgb(255,0,0)}' },
+    { path: 'assets/styles/frame.css', type: 'text/css', data: 'p{color:rgb(255,0,0)}p::after{content:" styled by the archive"}' },
     { path: 'assets/images/logo.png', type: 'image/png', data: makePng(40, 20) },
     generated('_wsnp/offline.js', 'text/javascript', FRAMED_JS),
   ]
@@ -164,7 +165,7 @@ export function srcdocFiles(): FixtureFile[] {
 
 /**
  * A page whose script tries every way it knows to contact `origin` (a server the test counts hits
- * on). A viewer that keeps the snapshot closed sees no hit at all.
+ * on). The viewer does not run it: a test that wants the attempts made runs `networkProbeScript` in the page.
  */
 export function networkProbeFiles(origin: string): FixtureFile[] {
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Probe</title>
@@ -176,7 +177,10 @@ export function networkProbeFiles(origin: string): FixtureFile[] {
 <a id="ext" href="https://example.com/clicked">external</a>
 <script src="${origin}/static.js"></script>
 <script src="_wsnp/offline.js"></script></body></html>`
-  const js = `document.documentElement.dataset.probe = 'ran';
+  return [generated('index.html', 'text/html', html), generated('_wsnp/offline.js', 'text/javascript', networkProbeScript(origin))]
+}
+
+export const networkProbeScript = (origin: string): string => `document.documentElement.dataset.probe = 'ran';
 const o = ${JSON.stringify(origin)};
 const attempts = [];
 const attempt = (name, fn) => { try { const r = fn(); if (r && r.catch) r.catch(() => {}); } catch (e) { attempts.push(name + ': ' + e.name); } };
@@ -190,8 +194,6 @@ attempt('link', () => { const l = document.createElement('link'); l.rel = 'style
 attempt('form', () => { const f = document.createElement('form'); f.action = o + '/form'; f.method = 'post'; document.body.append(f); f.submit(); });
 attempt('open', () => window.open(o + '/open'));
 document.documentElement.dataset.attempts = JSON.stringify(attempts);`
-  return [generated('index.html', 'text/html', html), generated('_wsnp/offline.js', 'text/javascript', js)]
-}
 
 // ---------------------------------------------------------------- a page that opens WebRTC connections
 
@@ -203,13 +205,8 @@ export interface WebRtcTargets {
   peerTcp: string
 }
 
-/**
- * A page that, with a frame inside it, asks WebRTC for every way it has of reaching another machine. The document that is the top one of its window (the
- * hidden view of printing) is given `top`, and a framed one (a tab) `framed`, so a test can tell which of them sent what.
- */
-export function webRtcFiles(top: WebRtcTargets, framed: WebRtcTargets): FixtureFile[] {
-  const page = (body: string) => `<!doctype html><html><head><meta charset="utf-8"><title>Calls</title></head><body><p id="p">waiting</p>${body}<script src="_wsnp/offline.js"></script></body></html>`
-  const js = `(async () => {
+/** What the page of `webRtcFiles` would do: the viewer does not run it, so a test runs it in the page. */
+export const webRtcScript = (top: WebRtcTargets, framed: WebRtcTargets): string => `(async () => {
   const to = window.top === window ? ${JSON.stringify(top)} : ${JSON.stringify(framed)};
   const pc = new RTCPeerConnection({ iceServers: [
     { urls: 'stun:' + to.stun },
@@ -226,6 +223,14 @@ export function webRtcFiles(top: WebRtcTargets, framed: WebRtcTargets): FixtureF
   await pc.addIceCandidate({ sdpMid: '0', candidate: 'candidate:2 1 tcp 1518280447 ' + tcp[0] + ' ' + tcp[1] + ' typ host tcptype passive' });
   document.getElementById('p').textContent = 'asked';
 })();`
+
+/**
+ * A page that, with a frame inside it, asks WebRTC for every way it has of reaching another machine. The document that is the top one of its window (the
+ * hidden view of printing) is given `top`, and a framed one (a tab) `framed`, so a test can tell which of them sent what.
+ */
+export function webRtcFiles(top: WebRtcTargets, framed: WebRtcTargets): FixtureFile[] {
+  const page = (body: string) => `<!doctype html><html><head><meta charset="utf-8"><title>Calls</title></head><body><p id="p">waiting</p>${body}<script src="_wsnp/offline.js"></script></body></html>`
+  const js = webRtcScript(top, framed)
   return [
     generated('index.html', 'text/html', page('<iframe id="inner" src="frame.html"></iframe>')),
     generated('frame.html', 'text/html', page('')),
@@ -319,6 +324,8 @@ export interface PageKeepZipOptions {
   old?: boolean
 }
 
+const pagerItem = (n: number): string => `<h2 id="item">Item ${n}</h2><button id="next" type="button" aria-label="Next">Next</button>`
+
 /** A plain ZIP as PageKeep writes it: flat `assets/`, one inline script, `snapshot.json`. */
 export async function writePageKeepZip(path: string, options: PageKeepZipOptions = {}): Promise<void> {
   const html = `<!DOCTYPE html>
@@ -328,11 +335,11 @@ export async function writePageKeepZip(path: string, options: PageKeepZipOptions
 <link rel="canonical" href="https://harbortimes.example/news">
 <link rel="stylesheet" href="assets/site-1x05wni.css">
 <style>.hero{background:url(assets/logo-1qg48nw.png)}</style></head><body>
-<h2 id="item">Item 1</h2><button id="next" type="button">Next</button>
+<div data-snap-pager="p1">${pagerItem(1)}</div>
 <img id="logo" src="assets/logo-1qg48nw.png" srcset="assets/logo-1qg48nw.png 1x, assets/logo-1qg48nw.png 2x" alt="">
 <a id="dl" href="assets/notes-9zz9zz.pdf" download>notes</a>
 <a id="ext" href="https://example.com/more">more</a>
-<script type="application/json" id="snap-pagers">{}</script>
+<script type="application/json" id="snap-pagers">${JSON.stringify({ p1: { start: 0, pages: [pagerItem(1), pagerItem(2)] } }).replaceAll('<', '\\u003c')}</script>
 <script>document.documentElement.dataset.offline = 'ready';
 let i = 1; document.getElementById('next').onclick = () => { i++; document.getElementById('item').textContent = 'Item ' + i; };</script>
 </body></html>`

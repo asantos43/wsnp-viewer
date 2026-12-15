@@ -6,6 +6,7 @@ import { _electron as electron, expect, test, type ElectronApplication, type Pag
 import { openWsnp, verifyContents } from '../core/validate/index.ts'
 import { writeZip } from '../core/archive/writer.ts'
 import { writePageKeepZip, writeSampleWsnp } from '../fixtures/build.ts'
+import { readerIn, takesMouse } from './frame.ts'
 
 // End-to-end: a ZIP saved by an older PageKeep opens converted, says so, and can be saved as a .wsnp.
 const noSandbox = process.env.CI && process.platform === 'linux' ? ['--no-sandbox'] : []
@@ -51,10 +52,12 @@ test('a ZIP named on the command line opens converted: the page works, and a bar
   await expect(bar).toContainText('This is a ZIP saved by Page Snapshot 1.0.0, shown converted to a WSNP snapshot. The original file is not changed.')
   const frame = page.frameLocator('iframe[title="Snapshot: Harbor news"]')
   await expect(frame.locator('#item')).toHaveText('Item 1')
-  // The script that was inline in the ZIP's page now runs as a file of the snapshot. (On macOS the CI sees it run only some of the time, and a click in a frame
-  // not at all: not understood yet, and not a thing to fail the build on without a Mac to look at.)
+  // The script that was inline in the ZIP's page is now a file of the snapshot, which does not run: the carousel it gave is the viewer's own. (On macOS the CI
+  // saw a click in a frame land only some of the time: not understood yet, and not a thing to fail the build on without a Mac to look at.)
   if (process.platform !== 'darwin') {
-    await expect(frame.locator('html')).toHaveAttribute('data-offline', 'ready')
+    await readerIn(frame)
+    await expect(frame.locator('html')).not.toHaveAttribute('data-offline')
+    await takesMouse(frame)
     await frame.locator('#next').click()
     await expect(frame.locator('#item')).toHaveText('Item 2')
   }

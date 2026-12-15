@@ -234,9 +234,13 @@ test.describe('the address of a link', () => {
     const page = await launchRich()
     const tip = page.getByRole('tooltip')
     for (const [id, text] of [['hash', '#end'], ['pdf', 'assets/files/report.pdf']] as const) {
-      const at = await centerOf(page, id)
-      await pointer(page, at.x, at.y)
-      await expect(tip, id).toHaveText(text)
+      // (A move that comes before the page is ready for it says nothing: it is tried again.)
+      await expect(async () => {
+        const at = await centerOf(page, id)
+        await pointer(page, at.x + 1, at.y)
+        await pointer(page, at.x, at.y)
+        await expect(tip, id).toHaveText(text, { timeout: 1500 })
+      }).toPass({ timeout: 15_000 })
       // Away from the link, but still in the page: the page itself says the pointer left.
       const frame = (await page.locator('iframe').boundingBox())!
       await pointer(page, frame.x + frame.width - 8, frame.y + frame.height - 8)

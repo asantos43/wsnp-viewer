@@ -15,3 +15,8 @@ export async function takesMouse(frame: FrameLocator): Promise<void> {
     })
     .toBe('')
 }
+
+/** Waits until the viewer's own script is in a page (core/reader): before that, a click on it is only the browser's. */
+export async function readerIn(frame: FrameLocator): Promise<void> {
+  await expect.poll(() => frame.locator('html').evaluate(() => '__wsnpReader' in window)).toBe(true)
+}
