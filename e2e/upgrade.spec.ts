@@ -116,14 +116,15 @@ async function upgrade(page: Page, consent: boolean) {
 }
 const close = (page: Page) => dialogOf(page).getByRole('button', { name: 'Close' }).click()
 
-test('an outdated snapshot is upgraded from the menu, with no bar over the page: it gets working scripts, this viewer’s signature and keeps the capture’s', async () => {
+test('an outdated snapshot is upgraded from the menu, with no bar over the page: it gets the current scripts, this viewer’s signature and keeps the capture’s', async () => {
   const file = await captured('linked', { signed: true })
   const before = sha(file)
   const was = await read(file)
   const page = await launch([file])
   const frame = frameOf(page, 'linked')
+  // The file's scripts do nothing, and would not run anyway: the viewer's own behaviour turns the page before any upgrade.
   await frame.locator('#next').click()
-  await expect(picture(frame)).toHaveAttribute('src', /page1\.png/)
+  await expect(picture(frame)).toHaveAttribute('src', /page2\.png/)
   await openUpgrade(page)
   await expect(rowOf(page, 'linked.wsnp')).toContainText('Newer scripts are available.')
   // Signed by a key the user has not said to trust: nothing happens without saying so.

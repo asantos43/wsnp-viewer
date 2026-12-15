@@ -172,6 +172,9 @@ Um `.wsnp` leva os scripts que fazem os carrosséis, abas e leitores de imagens 
 antigo. **Atualizar** faz uma cópia assinada do arquivo no layout mais novo, com os scripts que esta versão do visualizador traz, para usar fora dele (aberta em um navegador, por exemplo).
 Este visualizador não executa os scripts de um arquivo: a página aparece igual aqui antes e depois. O que muda aqui são as duas opções de um leitor de imagens, abaixo.
 
+Este visualizador não executa os scripts de um arquivo: ele tem os seus, então a página já funciona aqui antes de qualquer atualização. Atualizar serve ao próprio arquivo, quando aberto em outro lugar
+(descompactado em um navegador, por exemplo), e às duas opções de um leitor de imagens descritas abaixo, que este visualizador segue.
+
 - **Arquivo › Atualizar…** atualiza o snapshot na tela, também quando ele está em dia (para mudar as opções de um leitor de imagens). Nada sobre a página oferece isso sozinho: um script mais antigo não muda nada do que você vê aqui.
 - **Arquivo › Atualizar arquivos…** e **Arquivo › Atualizar pasta…** atualizam vários de uma vez: os `.wsnp` da própria pasta (não os de pastas dentro dela, e até 1000). Cada arquivo tem sua linha, com o que aconteceu; um que não pode ser atualizado não impede os outros.
 

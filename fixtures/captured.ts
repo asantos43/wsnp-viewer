@@ -1,6 +1,6 @@
 // Synthetic files as PageKeep writes them: image readers, a pager, a slider, a gallery and a frame, each with the marks and
 // the recorded data the behaviour modules work from. "Stale" files carry scripts that do nothing, as an older PageKeep
-// with a broken module would: they work only once upgraded.
+// with a broken module would: a reader that ran a file’s scripts would see them work only once upgraded.
 import { fileURLToPath } from 'node:url'
 import { loadOfflineLibrary } from '../core/upgrade/library.ts'
 import { modulesOf } from '../core/upgrade/plan.ts'

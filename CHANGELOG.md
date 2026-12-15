@@ -8,8 +8,10 @@ All notable changes to the WSNP Viewer are written here. The format follows
 
 ### Added
 
-- **Upgrade…**: a snapshot captured by PageKeep can receive the offline scripts this viewer carries (PageKeep's, vendored in `vendor/pagekeep-offline`), as a signed copy in the newest layout for use elsewhere, so a fix or a new option of a carousel, tabs or an image reader reaches files already saved (`core/upgrade`). File ▸ **Upgrade…**, **Upgrade Files…** and **Upgrade Folder…** with a result per file. For an image reader, **Reads right to left** and **Clicking the left half goes back**. Every file is verified first (an altered one is refused), the new one is written beside it, signed and checked, and only then is the old one moved to the system trash. The captured page and files are not rewritten. The capture's manifest and signature are kept in `_wsnp/original/`, and **Show Metadata ▸ Original capture** says who signed the original and how many files are still as captured.
+- **Upgrade…**: a snapshot captured by PageKeep can receive the offline scripts this viewer carries (PageKeep's, vendored in `vendor/pagekeep-offline`), as a signed copy in the newest layout for use elsewhere, so a fix or a new option of a carousel, tabs or an image reader reaches files already saved (`core/upgrade`). File ▸ **Upgrade…**, **Upgrade Files…** and **Upgrade Folder…** with a result per file. For an image reader, **Reads right to left** and **Clicking the left half goes back**. Every file is verified first (an altered one is refused), the new one is written beside it, signed and checked, and only then is the old one moved to the system trash. The captured page and files are not rewritten. The capture's manifest and signature are kept in `_wsnp/original/`, and **Show Metadata ▸ Original capture** says who signed the original and how many files are still as captured. The viewer itself does not run a file's scripts (see Security): replacing them is for the file opened elsewhere, and the two options of an image reader are followed here.
 - **A signing key of the viewer's own** (Ed25519), made at the first upgrade and protected by the system (the keyring, the Keychain or DPAPI; on Linux without a keyring the viewer says that the protection is weak). Its signature is shown as "Upgraded here", with the original signer beside it.
+- The standard behaviours of the format run by the viewer's own code, in the pages saved with them: tabs, collapsible sections, menus, dialogs, carousels and galleries (also right to left, and by spreads of two pictures), sliders, a picture viewer, editors, split panes. The code is PageKeep's offline modules, vendored (`vendor/pagekeep-offline/`), with what the specification asks for around them.
+- Basic actions (Section 7.3): an element with `data-wsnp-click` shows, hides, restyles, steps through a group or puts a recorded fragment in a region, by mouse and by keyboard.
 
 ### Security
 
@@ -19,11 +21,6 @@ All notable changes to the WSNP Viewer are written here. The format follows
 - Build and test tools updated for `npm audit` findings (development dependencies only): cross-spawn, happy-dom, source-map-js, undici, vite and ws, and tar 8 for its high-severity advisories (`overrides` in `package.json`, with node-gyp 13, the first release made for tar 8). Building a native module now asks for Node.js 22.22.2 or 24.15.0 or newer.
 - js-beautify's own dependencies, editorconfig 4 and glob 15 (`overrides` in `package.json`), past `npm audit` findings no compatible update reaches. Neither ships in the application.
 - Hardening: the session and the navigation guard now refuse the interface to any frame, on top of the page policies that already block it.
-
-### Added
-
-- The standard behaviours of the format run by the viewer's own code, in the pages saved with them: tabs, collapsible sections, menus, dialogs, carousels and galleries (also right to left, and by spreads of two pictures), sliders, a picture viewer, editors, split panes. The code is PageKeep's offline modules, vendored (`vendor/pagekeep-offline/`), with what the specification asks for around them.
-- Basic actions (Section 7.3): an element with `data-wsnp-click` shows, hides, restyles, steps through a group or puts a recorded fragment in a region, by mouse and by keyboard.
 
 ### Changed
 

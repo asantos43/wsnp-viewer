@@ -142,7 +142,7 @@ before the file is delivered. Opening a ZIP converts it in memory; **Save as .ws
 
 ### Upgrade
 
-`core/upgrade` replaces the offline scripts of a `.wsnp` captured by PageKeep with the ones the viewer carries, as the specification's "Upgrading a Snapshot" says. The interface calls it through
+`core/upgrade` replaces the offline scripts of a `.wsnp` captured by PageKeep with the ones the viewer carries, as the specification's "Upgrading a Snapshot" says. The viewer never runs those scripts itself (core/reader has its own): what an upgrade changes here is the file, and the recorded options of an image reader. The interface calls it through
 `electron/upgrades.ts` and names a file only by a snapshot it has open or by a token.
 
 - **The modules** are PageKeep's `lib/offline/`, vendored in `vendor/pagekeep-offline` by `scripts/sync-offline.mjs`. PageKeep writes them into a page with `Function.prototype.toString()`, so they are loaded
