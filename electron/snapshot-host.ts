@@ -10,6 +10,7 @@ import { wsnpFilesIn } from '../core/upgrade/session.ts'
 import type { UpgradeChoice, UpgradeListing } from '../core/upgrade/types.ts'
 import { extractSelection, type ExtractResult } from '../core/extract.ts'
 import { FRAME_SCRIPT } from '../core/frameScript.ts'
+import { readerScript } from '../core/reader/script.ts'
 import { BINARY_LIMIT, effectiveType, viewKind } from '../core/filekind.ts'
 import { imageDocument, textDocument } from '../core/printHtml.ts'
 import type { RecentFiles } from '../core/recent.ts'
@@ -98,28 +99,70 @@ export class SnapshotHost {
     ses.setPermissionCheckHandler(() => false)
   }
 
+  /** The snapshot a frame is of: the one whose page it is, or is written in (`srcdoc`). */
+  private snapshotOf(frame: WebFrameMain | null | undefined): string | undefined {
+    for (let f = frame; f; f = f.parent) {
+      const id = /^wsnp:\/\/([^/]+)\//.exec(f.url)?.[1]
+      if (id) return id
+      if (!/^(about:(srcdoc|blank)([?#].*)?)?$/.test(f.url)) return undefined
+    }
+    return undefined
+  }
+
   /**
-   * Links. The window never leaves the interface, and a snapshot's frame never leaves its snapshot: a click on a web link
-   * goes to the default browser, anything else the page does on its own is dropped. The click is recognised by the frame's
-   * transient user activation (the `input-event` of a click inside an out-of-process frame does not reach the window).
+   * The reader's own script in a document of a snapshot (core/reader): the basic actions and the standard behaviours. It is put in as soon as the
+   * document is there, and once: the script itself looks for that. Nothing of the file runs (the policy refuses it).
+   */
+  private equip(frame: WebFrameMain | null | undefined): void {
+    try {
+      if (!frame || !/^(wsnp:\/\/|about:srcdoc)/.test(frame.url)) return
+      const snapshot = this.registry.get(this.snapshotOf(frame) ?? '')
+      if (!snapshot) return
+      const files = snapshot.archive.entries.map((e) => e.name).filter((name) => name.startsWith('_wsnp/'))
+      void frame.executeJavaScript(readerScript({ host: snapshot.id, files })).catch(() => undefined)
+    } catch {
+      // The frame went away while it was asked.
+    }
+  }
+
+  /**
+   * Links. The window never leaves the interface, and a snapshot's frame never leaves its snapshot: a web link the user clicks goes to the default
+   * browser, anything else the page does on its own is dropped. A web address is opened only when it is the one of the link the reader's script saw
+   * clicked (core/reader/clicks.js): a page that goes somewhere by itself, right after a click or not, opens nothing.
    */
   guardNavigation(win: BrowserWindow): void {
     const wc = win.webContents
     const clicked = (frame: WebFrameMain | null | undefined): Promise<boolean> => (frame ? frame.executeJavaScript('navigator.userActivation.isActive').then(Boolean, () => false) : Promise.resolve(false))
-    const handle = (url: string, event: Electron.Event | undefined, frame: WebFrameMain | null | undefined, isMainFrame: boolean) => {
+    const clickedLink = (frame: WebFrameMain | null | undefined): Promise<unknown> => (frame ? frame.executeJavaScript('window.__wsnpClicked?.()').catch(() => null) : Promise.resolve(null))
+    const handle = (url: string, event: Electron.Event | undefined, frame: WebFrameMain | null | undefined, initiator: WebFrameMain | null | undefined, isMainFrame: boolean) => {
       // (Only the window itself may go to the interface: a frame that asks for it is like any other stray navigation.)
       if (isMainFrame && url.startsWith(`${UI_ORIGIN}/`)) return
-      if (url.startsWith(`${SCHEME}://`)) return this.handleFileLink(win, url, event, frame, clicked)
+      if (url.startsWith(`${SCHEME}://`)) {
+        // A frame of one snapshot never becomes a page of another. The window itself (no parent) says where its frames go.
+        const from = initiator ?? frame
+        const home = from?.parent ? (this.snapshotOf(from) ?? this.snapshotOf(frame)) : undefined
+        if (home && new URL(url).hostname !== home) {
+          event?.preventDefault()
+          this.blocked.push(`navigation ${url}`)
+          return
+        }
+        return this.handleFileLink(win, url, event, frame, clicked)
+      }
       event?.preventDefault()
-      void (!isMainFrame && WEB_LINK.test(url) ? clicked(frame) : Promise.resolve(false)).then((yes) => {
-        if (yes) this.openExternal(url)
+      void (!isMainFrame && WEB_LINK.test(url) ? clickedLink(initiator ?? frame) : Promise.resolve(null)).then((link) => {
+        if (typeof link === 'string' && URL.canParse(link) && URL.canParse(url) && new URL(link).href === new URL(url).href) this.openExternal(url)
         else this.blocked.push(`navigation ${url}`)
       })
     }
+    // What a click does in a page of a snapshot (core/reader): as soon as each document is there, and again when it has loaded, in case the first was missed.
+    wc.on('frame-created', (_event, { frame }) => {
+      frame?.on('dom-ready', () => this.equip(frame))
+    })
     // The zoom keys and the wheel with Control held, in the page of a snapshot (another process): a small script posts them to the interface (core/frameScript.ts).
     wc.on('did-frame-finish-load', (_event, isMainFrame, processId, routingId) => {
       if (isMainFrame) return
       const frame = webFrameMain.fromId(processId, routingId)
+      this.equip(frame)
       if (frame?.url.startsWith(`${SCHEME}://`) && this.registry.has(new URL(frame.url).hostname)) void frame.executeJavaScript(FRAME_SCRIPT).catch(() => undefined)
     })
     // A right click in a snapshot's page is another process's event: the interface draws the menu, at the place the main process says.
@@ -129,10 +172,10 @@ export class SnapshotHost {
       const zoom = wc.getZoomFactor() || 1
       win.webContents.send('wsnp:page-context', { snapshotId: id, x: Math.round(params.x / zoom), y: Math.round(params.y / zoom), hasSelection: params.selectionText.length > 0 })
     })
-    wc.on('will-frame-navigate', (event) => handle(event.url, event, event.frame, event.isMainFrame))
-    wc.on('will-redirect', (event) => handle(event.url, event, event.frame, event.isMainFrame))
+    wc.on('will-frame-navigate', (event) => handle(event.url, event, event.frame, event.initiator, event.isMainFrame))
+    wc.on('will-redirect', (event) => handle(event.url, event, event.frame, event.initiator, event.isMainFrame))
     wc.setWindowOpenHandler(({ url }) => {
-      handle(url, undefined, null, false)
+      handle(url, undefined, null, null, false)
       return { action: 'deny' }
     })
   }

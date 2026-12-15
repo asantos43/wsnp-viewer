@@ -16,8 +16,9 @@ Inglês e português do Brasil, conforme o idioma do sistema. [English](README.m
 
 - **Abre arquivos `.wsnp`**, vários ao mesmo tempo, cada um na sua aba e no seu quadro isolado: com duplo clique, pelo seletor de arquivos (`Ctrl+O`),
   arrastando o arquivo para a janela ou por **Abrir Recente**. Uma segunda execução entrega o arquivo à janela que já está aberta.
-- **Mostra a página como era**, inclusive os scripts do formato (carrosséis, abas, menus), sob uma política rígida: nada que a página tente carregar da
-  internet sai do computador. Um link em que você clica abre no seu navegador padrão, nunca dentro da página.
+- **Mostra a página como era**, com os comportamentos registrados (carrosséis, abas, menus) executados pelo código do próprio visualizador: **nenhum
+  script que o arquivo traz é executado**, e nada que a página tente carregar da internet sai do computador. Um link que você clica abre no seu
+  navegador padrão, nunca dentro da página.
 - **Mostra o que há dentro**: os arquivos do snapshot em árvore. Código com cores, imagens com **barra de zoom**, **PDFs** com zoom e navegação de
   páginas, fontes, e **arquivos ZIP** como uma lista da qual se pode selecionar, **extrair** e **exibir** entrada por entrada. Um arquivo que não pode ser exibido (um documento,
   um vídeo) é oferecido com **Salvar Como…**.
@@ -25,7 +26,7 @@ Inglês e português do Brasil, conforme o idioma do sistema. [English](README.m
   de atividades tem os ícones **Abrir Arquivo** e **Imprimir**.
 - **Confere o arquivo**: a estrutura do formato, o SHA-256 de cada arquivo e uma **assinatura** do manifesto. Um snapshot cujos arquivos não batem com o
   manifesto, ou cujo manifesto assinado foi editado, fica retido como **inválido**. **Mostrar Metadados** lista tudo o que o manifesto diz.
-- **Recusa em palavras simples**: "feito por uma versão mais nova", "protegido por senha", "contém um aplicativo que este visualizador ainda não executa", nunca "arquivo quebrado".
+- **Recusa em palavras simples**: "feito por uma versão mais nova", "protegido por senha", "é um arquivo .wsnpx, que este visualizador ainda não abre", nunca "arquivo quebrado".
 
 | | |
 | --- | --- |

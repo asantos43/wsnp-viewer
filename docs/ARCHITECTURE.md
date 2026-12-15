@@ -95,8 +95,8 @@ first performance budgets.
 
 - **Isolation.** Each open snapshot is an `<iframe sandbox="allow-scripts">` (no `allow-same-origin`, so an opaque origin) of the
   interface, loading `wsnp://<id>/` with an unguessable `<id>`. The interface window is `sandbox: true`, with context isolation
-  and no Node integration, in a non-persistent partition. Responses carry the Content Security Policy of `FORMAT.md` section 10
-  and the `sandbox allow-scripts` directive; fonts need `Access-Control-Allow-Origin: *` for that reason. (Phase 0 used one
+  and no Node integration, in a non-persistent partition. Responses carry a Content Security Policy at least as strict as the specification asks (Section 10), with `script-src 'none'`,
+  and the `sandbox allow-scripts` directive (the file's scripts never run; `allow-scripts` is for the viewer's own, below); fonts need `Access-Control-Allow-Origin: *` for that reason. (Phase 0 used one
   `WebContentsView` per snapshot; that design stays for the hidden view of export and printing.)
 - **No network.** The policy, plus cancelling in `session.webRequest.onBeforeRequest` everything that is not the interface, `data:`,
   `blob:` or a `wsnp://<id>/` asked for by the interface (to load the iframe) or by that same snapshot's own frame (a `srcdoc` frame
@@ -108,7 +108,14 @@ first performance budgets.
   `electron/seal.ts`. A later feature that lets the application or a snapshot use the network has to lift this for itself (a session of its own, and
   the resolver rule).
 - **The snapshot host** (`electron/snapshot-host.ts`, `core/snapshots.ts`). One `SnapshotRegistry` holds the open snapshots (archive, manifest, media types) under unguessable ids; the host serves `wsnp://<id>/…` from the interface's session, cancels every request that is not the interface's own or a snapshot's request for itself, and offers the interface a small API over IPC (`core/api.ts`, exposed by `electron/preload.ts`): open, close, read a file, Save As, verify, open a link, copy, reveal, recent files. Only the window's top frame may call it; a snapshot's frame has no preload and is refused anyway. The interface gets plain data (`SnapshotInfo`), never an archive.
-- **Links.** A click on a web link goes to the default browser, recognised by the frame's transient user activation; a script's own navigation is dropped. A link to another file of the same snapshot is not shown in the frame: what a tab can show opens in one, and the rest (PDF, ZIP…) is offered with Save As. A drop on the window is opened by the file's path (`webUtils.getPathForFile`) and the window itself never navigates to a file.
+- **Scripts.** Nothing a file carries runs. What a snapshot's page does on a click is the viewer's own script (`core/reader/`), which the main process puts in
+  each frame of a snapshot as the frame is ready (`frame.executeJavaScript`, which the page's policy does not stop), once per document: the basic actions
+  (`data-wsnp-click`) in every document, and the standard behaviours in those that load a script of `_wsnp/`. The behaviours are PageKeep's modules,
+  vendored byte for byte (`vendor/pagekeep-offline/`, `scripts/sync-offline.mjs`); `core/reader/behaviours.js` is what the viewer changes around them to
+  keep the contracts of the specification. A frame written with a `sandbox` attribute that has no `allow-scripts` gets neither: Chromium runs no listener there.
+- **Links.** A navigation of a snapshot's frame to anything but its own files is cancelled. A web or mail address goes to the default browser when it is the
+  address of the link the user clicked (`core/reader/clicks.js` records it), never because the page went there by itself. A web link inside a frame written
+  with `srcdoc` opens nothing: the page's policy refuses the navigation before the application hears of it. A link to another file of the same snapshot is not shown in the frame: what a tab can show opens in one, and the rest (PDF, ZIP…) is offered with Save As. A drop on the window is opened by the file's path (`webUtils.getPathForFile`) and the window itself never navigates to a file.
 - **Pictures and PDFs.** A picture is drawn at `scale × size` in a scrolling area (zoom limits 5 % to 1600 %, `Fit` never enlarges, Ctrl and the wheel zoom around the pointer); a PDF is drawn by **pdf.js** (Apache-2.0) in the interface itself: a canvas and a text layer per page, only for the pages near the window (the others are let go of), at the screen's pixel density but never above 48 million pixels a page, zoom 25 % to 400 %. pdf.js is loaded the first time a PDF is shown; its worker is a file of the build, and its character maps, standard fonts, colour profiles and WebAssembly decoders are copied into `dist/pdfjs/` by the build, so a PDF needs no network. Nothing of the PDF runs: no scripting object is given to pdf.js (its `quickjs-eval` engine is not shipped), forms (XFA) are off, and the interface's policy allows `worker-src 'self'` and `'wasm-unsafe-eval'` (WebAssembly, not code from strings) but no `unsafe-eval`. The interface's scheme has `supportFetchAPI` so pdf.js can read those data files from its own origin.
 - **Shortcuts** are one table (`core/shortcuts.ts`) read twice: by the main process on `before-input-event`, so a key works whatever has the focus and a page never sees it first (it also stops the native menu's accelerator, so nothing runs twice), and by the interface for keys that reach it without that (tests). Not yet checked by hand: that the key of a real keyboard reaches `before-input-event` while the focus is inside a snapshot's out-of-process frame (Playwright's synthetic keys skip it); the table and the router are unit-tested.
 - **Reading.** Entries are read through the central directory with positioned reads (`yauzl`, Node `fs` and `zlib`), never
@@ -135,7 +142,7 @@ before the file is delivered. Opening a ZIP converts it in memory; **Save as .ws
 
 ### Upgrade
 
-`core/upgrade` replaces the offline scripts of a `.wsnp` captured by PageKeep with the ones the viewer carries, as the specification's "Upgrading a Snapshot" says. The interface calls it through
+`core/upgrade` replaces the offline scripts of a `.wsnp` captured by PageKeep with the ones the viewer carries, as the specification's "Upgrading a Snapshot" says. The viewer never runs those scripts itself (core/reader has its own): what an upgrade changes here is the file, and the recorded options of an image reader. The interface calls it through
 `electron/upgrades.ts` and names a file only by a snapshot it has open or by a token.
 
 - **The modules** are PageKeep's `lib/offline/`, vendored in `vendor/pagekeep-offline` by `scripts/sync-offline.mjs`. PageKeep writes them into a page with `Function.prototype.toString()`, so they are loaded
@@ -327,7 +334,7 @@ give, and `.wsnpx` gets the shape `FORMAT.md` section 8.5 assumes. Export and pr
 
 What the spike found that the design has to respect:
 
-- **The interface's `frame-src` must allow `http:` and `https:`.** If it allows `wsnp:` only, a click on a web link is a navigation of the iframe
+- **The interface's `frame-src` must allow `http:` and `https:`** (and `mailto:`, added since). If it allows `wsnp:` only, a click on a web link is a navigation of the iframe
   that the interface's own policy blocks: the iframe turns into an error page and `will-frame-navigate` never fires. With the wider
   `frame-src`, `will-frame-navigate` fires, the navigation is cancelled and the page stays; `onBeforeRequest` would still cancel it if
   it slipped through. The interface has no frame of its own to protect, and only its code adds iframes.

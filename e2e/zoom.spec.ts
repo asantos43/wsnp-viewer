@@ -220,9 +220,14 @@ test.describe('the address of a link', () => {
     const page = await launchRich()
     const tip = page.getByRole('tooltip')
     await expect(tip).toHaveCount(0)
-    const web = await centerOf(page, 'ext')
-    await pointer(page, web.x, web.y)
-    await expect(tip).toHaveText('https://example.com/more')
+    let web = { x: 0, y: 0 }
+    // (A move that comes before the page is ready for it says nothing: it is tried again.)
+    await expect(async () => {
+      web = await centerOf(page, 'ext')
+      await pointer(page, web.x + 1, web.y)
+      await pointer(page, web.x, web.y)
+      await expect(tip).toHaveText('https://example.com/more', { timeout: 1500 })
+    }).toPass({ timeout: 15_000 })
     const box = (await tip.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(web.x)
     expect(box.y).toBeGreaterThanOrEqual(web.y)
@@ -234,9 +239,13 @@ test.describe('the address of a link', () => {
     const page = await launchRich()
     const tip = page.getByRole('tooltip')
     for (const [id, text] of [['hash', '#end'], ['pdf', 'assets/files/report.pdf']] as const) {
-      const at = await centerOf(page, id)
-      await pointer(page, at.x, at.y)
-      await expect(tip, id).toHaveText(text)
+      // (A move that comes before the page is ready for it says nothing: it is tried again.)
+      await expect(async () => {
+        const at = await centerOf(page, id)
+        await pointer(page, at.x + 1, at.y)
+        await pointer(page, at.x, at.y)
+        await expect(tip, id).toHaveText(text, { timeout: 1500 })
+      }).toPass({ timeout: 15_000 })
       // Away from the link, but still in the page: the page itself says the pointer left.
       const frame = (await page.locator('iframe').boundingBox())!
       await pointer(page, frame.x + frame.width - 8, frame.y + frame.height - 8)

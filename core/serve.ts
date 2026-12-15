@@ -1,8 +1,11 @@
 import type { Readable } from 'node:stream'
 import type { Archive } from './archive/reader.ts'
 
-/** The Content Security Policy of FORMAT.md section 10: nothing but the snapshot itself. */
-export const SNAPSHOT_CSP = "default-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline' data:"
+/**
+ * The policy of a snapshot's documents: nothing but the snapshot itself (draft -01, Section 10), and no script at all, since none a file carries may run
+ * (Section 7.1). What a page does on a click is the reader's own script (core/reader), which the policy does not govern.
+ */
+export const SNAPSHOT_CSP = "default-src 'self' data:; script-src 'none'; style-src 'self' 'unsafe-inline' data:"
 
 const EXTENSION_TYPES: Record<string, string> = {
   html: 'text/html',
@@ -103,6 +106,8 @@ export async function serveEntry(
     'access-control-allow-origin': '*',
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'no-referrer',
+    // A link's host would be looked up before anyone asks for it (Section 13.5).
+    'x-dns-prefetch-control': 'off',
   }
 
   const wanted = requestHeaders.range ? parseRange(requestHeaders.range, entry.size) : 'ignore'

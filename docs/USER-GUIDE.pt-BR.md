@@ -25,7 +25,19 @@ Antes de existir o `.wsnp`, o PageKeep salvava uma página como um ZIP simples. 
 - Um ZIP que não é do PageKeep, ou cujo `snapshot.json` não pode ser usado, é recusado em palavras.
 
 Um arquivo que não pode ser aberto diz por quê, em palavras: por exemplo "feito por uma versão mais nova do formato", "protegido por senha, e esta versão ainda não
-abre arquivos protegidos" ou "contém um aplicativo que este visualizador ainda não consegue executar". Um erro fica na tela até você dispensá-lo; uma informação some sozinha.
+abre arquivos protegidos" ou "é um arquivo .wsnpx (uma cópia preenchida ou um aplicativo), que este visualizador ainda não abre". Um erro fica na tela até você dispensá-lo; uma informação some sozinha.
+
+## O que funciona dentro de uma página
+
+**Nenhum script de um arquivo é executado.** O que uma página faz num clique é feito pelo código do próprio visualizador:
+
+- **Os comportamentos padrão** do formato (abas, seções recolhíveis, menus, caixas de diálogo, carrosséis, galerias, controles deslizantes, um visualizador de imagens,
+  editores, painéis divididos), nas páginas salvas com eles, como as do PageKeep.
+- **Ações básicas** que uma página pede nos seus elementos: mostrar e esconder, mudar um estilo, avançar num grupo, colocar um trecho registrado numa região. Com o mouse e com o teclado.
+- O que só um script do arquivo fazia (um cálculo, uma busca própria, uma animação) não acontece. Isso inclui páginas de arquivos feitos por ferramentas antigas cujo
+  script fazia mais do que esses comportamentos: a página aparece como foi registrada.
+
+Um link da web ou de e-mail que você clica abre no seu navegador ou programa de e-mail. Uma página não abre um sozinha.
 
 ## A janela
 
@@ -81,7 +93,7 @@ O zoom é da **aba**, nunca do aplicativo inteiro (a interface, os menus e as ou
 
 | Arquivo | O que você vê |
 | --- | --- |
-| O próprio snapshot | A página, como era, com os scripts do formato funcionando (carrosséis, abas, menus). |
+| O próprio snapshot | A página, como era. Carrosséis, abas, menus e outros comportamentos registrados funcionam: o visualizador usa o código dele para isso, nunca um script que o arquivo traz ([abaixo](#o-que-funciona-dentro-de-uma-página)). |
 | HTML, CSS, JavaScript, TypeScript, JSON, XML, Markdown, YAML, texto, SVG, e código-fonte em Python, C, C++, C#, Java, Kotlin, Scala, Go, Rust, Swift, Dart, PHP, Ruby, Perl, Lua, R, Groovy, Haskell, Julia, Clojure, Erlang, Pascal (`.pas`, `.pp`, `.dpr`, `.lpr`, `.inc`), shell (`.sh`, `.bash`, `.zsh`), PowerShell, SQL, TOML, INI e `.env`, Dockerfile, CMake, Diff, Protocol Buffers, SCSS, Sass, Less | Código com cores e numeração de linhas, somente leitura. Um arquivo HTML, CSS, JavaScript, JSON ou XML minificado ou numa só linha aparece **organizado** (indentado, um membro por linha): o botão **Formatar** da barra mostra como foi salvo, e Salvar Como grava sempre o arquivo como foi salvo. **Quebra de Linha** quebra as linhas longas (`Alt+Z`). As duas escolhas valem para todos os arquivos, ficam guardadas e também estão em Configurações. Um arquivo com mais de 2 MB aparece como foi salvo. |
 | Imagens | A imagem com uma **barra de ferramentas**: reduzir e ampliar, uma caixa (Ajustar, Ajustar à Largura, Ajustar à Página, 25 % a 400 % e mais), tamanho real (1:1), **Salvar Como…**. `Ctrl` e a roda ampliam em torno do ponteiro, `+` `-` `0` ampliam pelo teclado, e uma imagem ampliada pode ser arrastada. O zoom fica com a aba. |
 | PDFs | As páginas, uma após a outra, com texto selecionável, e uma **barra de ferramentas**: o mesmo zoom, página anterior e próxima, uma caixa para ir a uma página, **Salvar Como…**. Ainda não: links e formulários dentro do PDF, e senha de um PDF protegido (ele avisa, e pode ser salvo). |
@@ -159,6 +171,9 @@ O desenho está em [`MANIFEST-SIGNING.md`](https://github.com/asantos43/wsnp-for
 Um `.wsnp` leva os scripts que fazem os carrosséis, abas e leitores de imagens dele funcionarem sem internet. Quando o PageKeep corrige ou melhora um deles, os arquivos que você já salvou continuam com o
 antigo. **Atualizar** faz uma cópia assinada do arquivo no layout mais novo, com os scripts que esta versão do visualizador traz, para usar fora dele (aberta em um navegador, por exemplo).
 Este visualizador não executa os scripts de um arquivo: a página aparece igual aqui antes e depois. O que muda aqui são as duas opções de um leitor de imagens, abaixo.
+
+Este visualizador não executa os scripts de um arquivo: ele tem os seus, então a página já funciona aqui antes de qualquer atualização. Atualizar serve ao próprio arquivo, quando aberto em outro lugar
+(descompactado em um navegador, por exemplo), e às duas opções de um leitor de imagens descritas abaixo, que este visualizador segue.
 
 - **Arquivo › Atualizar…** atualiza o snapshot na tela, também quando ele está em dia (para mudar as opções de um leitor de imagens). Nada sobre a página oferece isso sozinho: um script mais antigo não muda nada do que você vê aqui.
 - **Arquivo › Atualizar arquivos…** e **Arquivo › Atualizar pasta…** atualizam vários de uma vez: os `.wsnp` da própria pasta (não os de pastas dentro dela, e até 1000). Cada arquivo tem sua linha, com o que aconteceu; um que não pode ser atualizado não impede os outros.

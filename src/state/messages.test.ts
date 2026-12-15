@@ -26,6 +26,6 @@ describe('refusalNotice', () => {
     expect(refusalNotice(en, refused([{ code: 'field', field: 'title' }, { code: 'field', field: 'created' }])).text).toContain('(1 more problem.)')
   })
   it('speaks Portuguese too', () => {
-    expect(refusalNotice(translator('pt-BR'), refused([{ code: 'application' }])).text).toBe('Trip.wsnp não pode ser aberto: Ele contém um aplicativo que este visualizador ainda não consegue executar.')
+    expect(refusalNotice(translator('pt-BR'), refused([{ code: 'application' }])).text).toBe('Trip.wsnp não pode ser aberto: É um arquivo .wsnpx (uma cópia preenchida ou um aplicativo), que este visualizador ainda não abre.')
   })
 })

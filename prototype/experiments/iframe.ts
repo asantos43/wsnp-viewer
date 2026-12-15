@@ -4,7 +4,7 @@ import { Readable } from 'node:stream'
 import { BrowserWindow, session, type WebFrameMain } from 'electron'
 import { openArchive, type Archive } from '../../core/archive/reader.ts'
 import { serveEntry } from '../../core/serve.ts'
-import { networkProbeFiles, sampleFiles, writeWsnp, type FixtureFile } from '../../fixtures/build.ts'
+import { networkProbeFiles, networkProbeScript, sampleFiles, writeWsnp, type FixtureFile } from '../../fixtures/build.ts'
 import { SCHEME, UI_SCHEME } from '../../electron/snapshot-view.ts'
 import { delay, startProbeServer, type Experiment } from '../harness.ts'
 
@@ -184,9 +184,7 @@ export const iframe: Experiment = async (r, ctx) => {
     const b = await host.add(sampleFile, { hidden: true })
     r.check('the snapshot loads in an iframe of the interface', host.frameOf(a).url.startsWith(`${SCHEME}://${a}/`))
     r.check('the iframe has an opaque origin', (await host.js(a, 'window.origin')) === 'null')
-    r.check('its _wsnp script runs under the policy', (await host.js(a, 'document.documentElement.dataset.offline')) === 'ready')
-    await host.js(a, "document.getElementById('next').click()")
-    r.check('the script keeps working (Next shows Item 2)', (await host.js(a, "document.getElementById('item').textContent")) === 'Item 2')
+    r.check('its _wsnp script does not run', (await host.js(a, "'offline' in document.documentElement.dataset")) === false)
     r.check('the stylesheet and the picture are served from the archive', (await host.js(a, "getComputedStyle(document.getElementById('item')).color")) === 'rgb(0, 128, 128)' && (await host.js(a, "createImageBitmap(document.getElementById('logo')).then((x) => x.width, () => 0)")) === 1)
     r.check('a font is read across origins (CORS header)', (await host.js(a, "fetch('assets/fonts/f.woff2').then((x) => x.status, (e) => String(e))")) === 200)
     r.check('storage is refused', (await host.js(a, "(() => { try { localStorage.length; return 'allowed' } catch (e) { return e.name } })()")) === 'SecurityError')
@@ -223,7 +221,9 @@ export const iframe: Experiment = async (r, ctx) => {
     await writeWsnp(probeFile, networkProbeFiles(server.origin))
     const probe = await host.add(probeFile)
     await delay(1500)
-    r.check('the probe page ran inside the iframe', (await host.js(probe, 'document.documentElement.dataset.probe')) === 'ran')
+    r.check('the probe page loaded inside the iframe, and its own script did not run', (await host.js(probe, "'probe' in document.documentElement.dataset")) === false)
+    await host.js(probe, networkProbeScript(server.origin))
+    await delay(1500)
     r.check('no request reached the server on this computer', server.hits.length === 0, server.hits)
     const byPolicy = host.console.filter((line) => /Content Security Policy/.test(line)).length
     r.note(`the probe page's 16 attempts: ${byPolicy} stopped by the policy, ${host.blocked.length} cancelled below the page (${[...new Set(host.blocked.map((x) => x.split(' ')[0]))].sort().join(', ')})`)

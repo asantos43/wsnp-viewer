@@ -43,7 +43,8 @@ The interface, named **WSNP Viewer**, is as close to Visual Studio Code (its Dar
 - Read the files from the archive in memory, by its central directory; never unzip to disk.
 - Show the page in a sandboxed frame without `allow-same-origin` (or from an origin of its own),
   under a Content Security Policy that blocks every request leaving the snapshot, as in
-  `FORMAT.md` section 10: the snapshot's own offline scripts (`_wsnp/`) run, nothing else does.
+  `FORMAT.md` section 10: no script carried by a file runs: the viewer
+  gives pages the standard behaviours and the basic actions with its own code (`draft-santos-wsnp-format-01`, Section 7).
 - Serve each file with its `media_type` from the manifest.
 - The page must look and behave as it does unzipped: responsive, carousels, tabs, menus and
   galleries working.
@@ -51,7 +52,7 @@ The interface, named **WSNP Viewer**, is as close to Visual Studio Code (its Dar
 ## Snapshots with an application (`.wsnpx`)
 
 Supporting `.wsnpx` (`FORMAT.md` section 8) can come after `.wsnp`; until then the viewer says the
-file holds an application it cannot run yet. When it does support them:
+file is a `.wsnpx` that it cannot open yet. When it does support them:
 
 - Open a `.wsnpx` with its scripts off and a bar naming the application, what it does and what it
   asks for (its permissions and the sites it wants to contact), with **Enable** and **Keep off**.

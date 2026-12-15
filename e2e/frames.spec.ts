@@ -27,7 +27,7 @@ const asks = (frame: FrameLocator, url: string) =>
     picture.src = src
   }), url)
 
-test('a srcdoc frame, and one inside it, take pictures, styles and scripts from their own snapshot only, on screen and in a PDF', async () => {
+test('a srcdoc frame, and one inside it, take pictures and styles from their own snapshot only, on screen and in a PDF, and run no script of it', async () => {
   const other = path.join(dir, 'other.wsnp')
   await writeSampleWsnp(other, { title: 'Other', url: 'https://other.example/' })
   const file = path.join(dir, 'frames.wsnp')
@@ -40,8 +40,12 @@ test('a srcdoc frame, and one inside it, take pictures, styles and scripts from 
     await expect(page.getByRole('tab')).toHaveCount(2)
     const outer = page.frameLocator('iframe[title="Snapshot: Frames"]').frameLocator('#outer')
     const inner = outer.frameLocator('#inner')
-    await expect(outer.locator('#p')).toHaveText('W40 styled')
-    await expect(inner.locator('#p')).toHaveText('W40 styled')
+    for (const frame of [outer, inner]) {
+      // The picture and the style of the archive reach the frame; the script it asks for does not run.
+      await expect.poll(() => frame.locator('#i').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(40)
+      await expect(frame.locator('#p')).toHaveCSS('color', 'rgb(255, 0, 0)')
+      await expect(frame.locator('#p')).toHaveText('static')
+    }
 
     // Being written inside the page gives a frame nothing the page does not have: not another open snapshot, not the network.
     const theirs = await page.locator('iframe[title="Snapshot: Other"]').getAttribute('src')
@@ -56,7 +60,7 @@ test('a srcdoc frame, and one inside it, take pictures, styles and scripts from 
 
     // The view that prints the page serves its frames too.
     await page.getByRole('navigation', { name: 'Activity Bar' }).getByRole('button', { name: 'Print…' }).click()
-    const framesPrinted = async () => (fs.existsSync(printed) ? (await pdfInfo(fs.readFileSync(printed))).text.match(/W40\s+styled/g)?.length : 0)
+    const framesPrinted = async () => (fs.existsSync(printed) ? (await pdfInfo(fs.readFileSync(printed))).text.match(/styled\s+by\s+the\s+archive/g)?.length : 0)
     await expect.poll(() => framesPrinted().catch(() => 0)).toBe(2)
   } finally {
     await server.close()

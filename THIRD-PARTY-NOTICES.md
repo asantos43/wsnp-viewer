@@ -18,6 +18,11 @@ libraries Chromium contains. They are shipped unchanged by electron-builder.
 `vendor/pagekeep-offline/` holds the scripts that "Upgrade…" writes into snapshots, copied unchanged from [PageKeep](https://github.com/asantos43/webpage-snapshot) 1.8.2 (commit `0b89f658719f25948b79451bf3d785ad7b0a3d73`), under the
 Mozilla Public License 2.0, the same licence as this project. The licence text is `vendor/pagekeep-offline/LICENSE`, and the source is the files themselves and that repository.
 
+## PageKeep's behaviour scripts
+
+The modules of `lib/offline/` of PageKeep 1.8.2, under the [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/), copied unchanged into `vendor/pagekeep-offline/`,
+where its `LICENSE` is; their source is https://github.com/asantos43/webpage-snapshot/tree/c2e68f04afc73b27850f93171b1d3a882bf0c37d/page-snapshot-extension/lib/offline.
+
 ## Libraries
 
 | Library | Version | Licence | Source |
