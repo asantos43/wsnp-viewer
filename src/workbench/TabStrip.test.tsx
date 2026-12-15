@@ -16,12 +16,13 @@ function show(ws: Workspace) {
   const dispatch = vi.fn()
   const onCopy = vi.fn()
   const onReveal = vi.fn()
+  const onProtect = vi.fn()
   render(
     <I18nProvider language="en">
-      <TabStrip ws={ws} views={describeTabs(ws, translator('en'))} dispatch={dispatch} onCopy={onCopy} onReveal={onReveal} />
+      <TabStrip ws={ws} views={describeTabs(ws, translator('en'))} dispatch={dispatch} onCopy={onCopy} onReveal={onReveal} onProtect={onProtect} />
     </I18nProvider>,
   )
-  return { dispatch, onCopy, onReveal }
+  return { dispatch, onCopy, onReveal, onProtect }
 }
 
 describe('TabStrip', () => {
@@ -62,10 +63,10 @@ describe('TabStrip', () => {
   })
   it('has a context menu: close, close others, close to the right, close all, pin, copy the source address, reveal', () => {
     const ws = build(opened('a', 'Alpha'), opened('b', 'Beta'), opened('c', 'Gamma'))
-    const { dispatch, onCopy, onReveal } = show(ws)
+    const { dispatch, onCopy, onReveal, onProtect } = show(ws)
     fireEvent.contextMenu(screen.getAllByRole('tab')[0])
     const menu = screen.getByRole('menu')
-    expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Close', 'Close Others', 'Close to the Right', 'Close All', 'Pin', 'Show Metadata', 'Copy Source Address', 'Reveal in File Manager'])
+    expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Close', 'Close Others', 'Close to the Right', 'Close All', 'Pin', 'Show Metadata', 'Copy Source Address', 'Reveal in File Manager', 'Protect with a Password…'])
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Close to the Right' }))
     expect(dispatch).toHaveBeenLastCalledWith({ type: 'close-right', key: 's:a' })
     fireEvent.contextMenu(screen.getAllByRole('tab')[1])
@@ -74,6 +75,21 @@ describe('TabStrip', () => {
     fireEvent.contextMenu(screen.getAllByRole('tab')[2])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Reveal in File Manager' }))
     expect(onReveal).toHaveBeenCalledWith('c')
+    fireEvent.contextMenu(screen.getAllByRole('tab')[0])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Protect with a Password…' }))
+    expect(onProtect).toHaveBeenCalledWith('a', 'protect')
+  })
+  it('offers Change and Remove Password, not Protect, for a protected file, and none of them for a snapshot converted from a ZIP', () => {
+    show(build({ type: 'snapshot-opened', snapshot: snapshotInfo('p', 'Locked', { protected: true }) }))
+    fireEvent.contextMenu(screen.getByRole('tab'))
+    const names = within(screen.getByRole('menu')).getAllByRole('menuitem').map((m) => m.textContent)
+    expect(names).toContain('Change Password…')
+    expect(names).toContain('Remove Password…')
+    expect(names).not.toContain('Protect with a Password…')
+    cleanup()
+    show(build({ type: 'snapshot-opened', snapshot: snapshotInfo('c', 'Converted', { converted: { from: 'PageKeep' } as never }) }))
+    fireEvent.contextMenu(screen.getByRole('tab'))
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((m) => m.textContent).join('|')).not.toContain('Password')
   })
   it('the menu of a file tab copies the path in the snapshot, and Close Others is off when there are no others', () => {
     const ws = build(opened('a', 'Alpha'), { type: 'close', key: 's:zzz' })

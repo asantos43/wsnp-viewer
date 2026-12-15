@@ -136,6 +136,14 @@ conferindo, e a janela continua utilizável.
 - Um arquivo com menos de 100 000 ou mais de 10 000 000 de rodadas da chave, ou de uma versão da proteção que este visualizador não conhece, é recusado, com o motivo.
 - **Atualizar** (quando oferecido) não abre arquivos protegidos.
 
+### Colocando, trocando e tirando a senha
+
+Com um arquivo aberto, **Arquivo > Proteger com senha…** (ou o mesmo item no menu de contexto da aba) pede uma senha nova duas vezes (pelo menos 8 caracteres). **Leia o aviso**: se você esquecer a senha,
+ninguém consegue abrir o arquivo de novo, e o visualizador não guarda cópia dela. A cópia protegida é gravada **ao lado** do original como `Nome (protected).wsnp`; o original não é tocado. Marque *Mover o arquivo original para a lixeira*
+se quiser que o protegido tome o lugar dele: o original só é movido depois que o novo arquivo foi relido e conferido. Para um arquivo que tem senha, **Trocar a senha…** pede a atual e uma nova digitada duas vezes, e **Remover a senha…**
+pede a atual e grava `Nome (unprotected).wsnp`: essa cópia não é protegida, e a caixa e o botão dizem isso. Uma senha errada diz que está errada e deixa tentar de novo; nada é gravado. Enquanto o arquivo é gravado e conferido a caixa avisa que está trabalhando, e a janela continua utilizável.
+Se o programa for interrompido no meio, um arquivo de trabalho oculto (`.Nome.….part`) pode ficar ao lado do original; apague-o.
+
 ## Conferindo um arquivo
 
 O visualizador confere um arquivo quando o abre, e de novo em segundo plano:

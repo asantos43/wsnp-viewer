@@ -1,4 +1,5 @@
-import type { Chooser, OpenResult, OpenWithResult, SaveResult } from '@core/api.ts'
+import type { Chooser, OpenResult, OpenWithResult, RewriteMode, RewriteResult, SaveResult } from '@core/api.ts'
+import type { MessageKey } from '@/i18n/index.ts'
 import { commandFor, type CommandName } from '@core/shortcuts.ts'
 import { Allotment } from 'allotment'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
@@ -27,6 +28,7 @@ import { shownText } from '@/state/shown.ts'
 import { AboutDialog } from '@/components/AboutDialog.tsx'
 import { OpenWithDialog } from '@/components/OpenWithDialog.tsx'
 import { PasswordDialog } from '@/components/PasswordDialog.tsx'
+import { ProtectDialog, type ProtectChoice } from '@/components/ProtectDialog.tsx'
 import { ConfirmDialog } from '@/components/ConfirmDialog.tsx'
 import { unprotected } from '@/state/unprotected.ts'
 import { LinkTooltip, type LinkHover } from '@/components/LinkTooltip.tsx'
@@ -37,7 +39,7 @@ import { SideBar } from './SideBar.tsx'
 import { StatusBar } from './StatusBar.tsx'
 import type { Signers } from './signature.ts'
 import { TitleBar } from './TitleBar.tsx'
-import { activeTabOf, canFind, canPrint, canSaveWsnp, printRequestOf, zoomTargetOf } from './availability.ts'
+import { activeTabOf, canFind, canPrint, canSaveWsnp, printRequestOf, protectionOf, zoomTargetOf } from './availability.ts'
 import { shortcut } from './commands.ts'
 import { isMac, platform, type Commands } from './commands.ts'
 
@@ -76,6 +78,8 @@ export function Workbench() {
   const [unlocking, setUnlocking] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
   const [confirming, setConfirming] = useState<{ snapshotId: string; resolve: (yes: boolean) => void } | null>(null)
   const giveUp = useRef(false)
+  // Adding, removing or changing the password of the file of a snapshot: which, and how the try in hand stands.
+  const [protecting, setProtecting] = useState<{ snapshotId: string; mode: RewriteMode; busy: boolean; error: string | null } | null>(null)
   // The session is written only once the last one has been read back.
   const sessionReady = useRef(false)
   const started = useRef(false)
@@ -175,6 +179,38 @@ export function Workbench() {
     setUnlocking({ busy: false, error: null })
     setLocked((queue) => queue.slice(1))
   }, [])
+
+  // ---- adding, removing and changing a password: the new file is written and checked by the main process; this only asks, and then shows the result
+  const askProtect = useCallback((snapshotId: string, mode: RewriteMode) => setProtecting({ snapshotId, mode, busy: false, error: null }), [])
+  const submitProtect = useCallback(
+    async (choice: ProtectChoice) => {
+      if (!api || !protecting) return
+      const { snapshotId, mode } = protecting
+      const info = wsNow.current.snapshots[snapshotId]
+      if (!info) return setProtecting(null)
+      setProtecting({ snapshotId, mode, busy: true, error: null })
+      // Removing a password writes an unprotected copy: pressing the button of this dialog, which says so, is the confirmation.
+      const result = await api.protect(snapshotId, { mode, replace: choice.replace, ...(mode === 'protect' ? {} : { password: choice.password }), ...(mode === 'remove' ? {} : { newPassword: choice.newPassword }) }, mode === 'remove').catch((): RewriteResult => ({ done: false, reason: 'error' }))
+      if (!result.done) {
+        if (result.reason === 'wrong-password') return setProtecting({ snapshotId, mode, busy: false, error: t('password.wrong') })
+        setProtecting(null)
+        const reason = t(`protect.reason.${result.reason}` as MessageKey, { message: result.message ?? '' }).trim()
+        return notify({ level: 'error', text: t('protect.failed', { reason }) })
+      }
+      setProtecting(null)
+      const name = basename(result.path)
+      if (!result.replaced) {
+        notify({ level: result.note ? 'error' : 'info', text: t(result.note === 'trash-failed' ? 'protect.trashFailed' : result.note === 'rename-failed' ? 'protect.renameFailed' : 'protect.doneNew', { name }) })
+        return
+      }
+      notify({ level: 'info', text: t('protect.doneReplaced', { name }) })
+      // The old file is gone: its tabs close, and the new one opens in its place (a protected one with the password just given, which is then forgotten).
+      for (const tab of wsNow.current.tabs.filter((x) => x.snapshotId === snapshotId)) dispatch({ type: 'close', key: tab.key })
+      if (mode === 'remove') void api.openPaths([result.path]).then(handleResults)
+      else void api.unlock(result.path, choice.newPassword).then((opened) => handleResults([opened]))
+    },
+    [api, protecting, handleResults, notify, t],
+  )
 
   // ---- a protected snapshot is only written out unprotected when the user says so
   useEffect(
@@ -430,7 +466,7 @@ export function Workbench() {
   const wsNow = useRef(ws)
   wsNow.current = ws
   const run = useCallback(
-    (command: CommandName | 'cycleEnd' | 'showAbout' | 'copy' | 'savePdf' | 'saveAsWsnp') => {
+    (command: CommandName | 'cycleEnd' | 'showAbout' | 'copy' | 'savePdf' | 'saveAsWsnp' | 'protect' | 'removePassword' | 'changePassword') => {
       const current = wsNow.current
       if (command === 'toggleSideBar') return toggleSideBar()
       if (command === 'openSettings') return dispatch({ type: 'open-settings' })
@@ -441,6 +477,12 @@ export function Workbench() {
       if (command === 'print') return void printTab()
       if (command === 'savePdf') return void savePdfTab()
       if (command === 'saveAsWsnp') return void (current.active && canSaveWsnp(current) ? saveConverted(activeTabOf(current)!.snapshotId) : undefined)
+      if (command === 'protect' || command === 'removePassword' || command === 'changePassword') {
+        const { canProtect, canUnprotect } = protectionOf(current)
+        const id = activeTabOf(current)?.snapshotId
+        if (id && (command === 'protect' ? canProtect : canUnprotect)) askProtect(id, command === 'protect' ? 'protect' : command === 'removePassword' ? 'remove' : 'change')
+        return
+      }
       if (command === 'quickOpen') return current.snapshots && Object.keys(current.snapshots).length ? setQuick('files') : undefined
       if (command === 'commandPalette') return setQuick('commands')
       if (command === 'goBack') return go(-1)
@@ -468,7 +510,7 @@ export function Workbench() {
         if (tab) dispatch({ type: 'activate', key: tab.key })
       }
     },
-    [api, handleResults, toggleSideBar, copySelection, printTab, savePdfTab, saveConverted, go, zoomTab],
+    [api, handleResults, toggleSideBar, copySelection, printTab, savePdfTab, saveConverted, go, zoomTab, askProtect],
   )
 
   useEffect(() => {
@@ -484,7 +526,7 @@ export function Workbench() {
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
-    const off = api?.onCommand((command) => run(command as CommandName | 'cycleEnd' | 'showAbout' | 'copy' | 'savePdf' | 'saveAsWsnp'))
+    const off = api?.onCommand((command) => run(command as CommandName | 'cycleEnd' | 'showAbout' | 'copy' | 'savePdf' | 'saveAsWsnp' | 'protect' | 'removePassword' | 'changePassword'))
     return () => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKeyUp)
@@ -528,6 +570,9 @@ export function Workbench() {
       print: () => run('print'),
       savePdf: () => run('savePdf'),
       saveAsWsnp: () => run('saveAsWsnp'),
+      protect: () => run('protect'),
+      removePassword: () => run('removePassword'),
+      changePassword: () => run('changePassword'),
       quickOpen: () => run('quickOpen'),
       commandPalette: () => run('commandPalette'),
       goBack: () => go(-1),
@@ -551,6 +596,7 @@ export function Workbench() {
       canFind: canFind(ws),
       canPrint: canPrint(ws),
       canSaveWsnp: canSaveWsnp(ws),
+      ...protectionOf(ws),
       hasSnapshots: Object.keys(ws.snapshots).length > 0,
       canGoBack: step(history, -1, new Set(ws.tabs.map((tab) => tab.key)), ws.active) !== null,
       canGoForward: step(history, 1, new Set(ws.tabs.map((tab) => tab.key)), ws.active) !== null,
@@ -593,7 +639,7 @@ export function Workbench() {
               <SideBar ws={ws} dispatch={dispatch} actions={sideBarActions} signers={signers} />
             </Allotment.Pane>
             <Allotment.Pane minSize={200}>
-              <EditorGroup zooms={zooms} onSaveConverted={(id) => void saveConverted(id)} onNotify={notify} onViewEntry={(snapshotId, zipPath, entry) => dispatch({ type: 'open-file', snapshotId, path: innerPath(zipPath, entry.name), keep: true, size: entry.size })} find={find} onCloseFind={() => setFind((f) => ({ ...f, open: false }))} ws={ws} dispatch={dispatch} onSaveFile={saveFile} onReveal={(id) => void api?.reveal(id)} onCopy={copy} onOpenExternal={openExternal} signers={signers} onTrust={trustSigner} onForget={forgetSigner} theme={setting} setTheme={setSetting} />
+              <EditorGroup zooms={zooms} onProtect={askProtect} onSaveConverted={(id) => void saveConverted(id)} onNotify={notify} onViewEntry={(snapshotId, zipPath, entry) => dispatch({ type: 'open-file', snapshotId, path: innerPath(zipPath, entry.name), keep: true, size: entry.size })} find={find} onCloseFind={() => setFind((f) => ({ ...f, open: false }))} ws={ws} dispatch={dispatch} onSaveFile={saveFile} onReveal={(id) => void api?.reveal(id)} onCopy={copy} onOpenExternal={openExternal} signers={signers} onTrust={trustSigner} onForget={forgetSigner} theme={setting} setTheme={setSetting} />
             </Allotment.Pane>
           </Allotment>
         </div>
@@ -617,6 +663,9 @@ export function Workbench() {
       />
       {about ? <AboutDialog info={about.info} onClose={() => setAbout(null)} onOpenExternal={openExternal} onCopy={copy} /> : null}
       {locked.length ? <PasswordDialog key={locked[0]} name={basename(locked[0])} busy={unlocking.busy} error={unlocking.error} onSubmit={(password) => void submitPassword(password)} onCancel={cancelPassword} /> : null}
+      {protecting ? (
+        <ProtectDialog key={protecting.snapshotId + protecting.mode} mode={protecting.mode} name={basename(ws.snapshots[protecting.snapshotId]?.path ?? '')} busy={protecting.busy} error={protecting.error} onSubmit={(choice) => void submitProtect(choice)} onCancel={() => setProtecting(null)} />
+      ) : null}
       {confirming ? (
         <ConfirmDialog title={t('unprotected.title')} body={t('unprotected.body', { name: basename(wsNow.current.snapshots[confirming.snapshotId]?.path ?? '') })} confirm={t('unprotected.confirm')} cancel={t('unprotected.cancel')} onConfirm={() => answerConfirm(true)} onCancel={() => answerConfirm(false)} />
       ) : null}

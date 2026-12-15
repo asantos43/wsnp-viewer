@@ -27,6 +27,7 @@ Inglês e português do Brasil, conforme o idioma do sistema. [English](README.m
   manifesto, ou cujo manifesto assinado foi editado, fica retido como **inválido**. **Mostrar Metadados** lista tudo o que o manifesto diz.
 - **Abre arquivos protegidos por senha** (`FORMAT.md` seção 9): pede a senha, decifra só na memória e diz com clareza quando a senha está errada. Nada da página aparece antes da senha,
   e a senha nunca é guardada. Tudo o que gravaria o conteúdo em disco (Salvar Como, extrair, imprimir) pergunta antes.
+- **Coloca, tira e troca a senha** (menu Arquivo, ou o menu de contexto de uma aba): o novo arquivo é gravado ao lado do antigo com pelo menos 600 000 rodadas de chave e sal e nonce novos, relido e conferido, e só então posto no lugar; o arquivo antigo só vai para a lixeira se você pedir. A senha é digitada duas vezes, com o aviso de que uma senha esquecida não pode ser recuperada. O visualizador não guarda cópia dela.
 - **Recusa em palavras simples**: "feito por uma versão mais nova", "contém um aplicativo que este visualizador ainda não executa", uma proteção que ele não conhece, nunca "arquivo quebrado".
 
 | | |

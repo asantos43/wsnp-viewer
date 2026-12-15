@@ -66,3 +66,11 @@ export function canSaveWsnp(ws: Workspace): boolean {
   const tab = activeTabOf(ws)
   return Boolean(tab && ws.snapshots[tab.snapshotId]?.converted)
 }
+
+/** The snapshot of the tab on screen is a `.wsnp` file whose password can be added (not protected) or removed and changed (protected). A snapshot converted from a ZIP has no file of its own yet. */
+export function protectionOf(ws: Workspace, snapshotId?: string): { canProtect: boolean; canUnprotect: boolean } {
+  const id = snapshotId ?? activeTabOf(ws)?.snapshotId
+  const info = id ? ws.snapshots[id] : undefined
+  const usable = Boolean(info && !info.converted)
+  return { canProtect: usable && !info?.protected, canUnprotect: usable && Boolean(info?.protected) }
+}

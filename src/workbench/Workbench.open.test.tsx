@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { IntegrityEvent, OpenResult, WsnpApi } from '@core/api.ts'
+import type { IntegrityEvent, OpenResult, RewriteResult, WsnpApi } from '@core/api.ts'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n/context.tsx'
@@ -30,6 +30,7 @@ function fakeApi(initial: OpenResult[] = []) {
     readFile: vi.fn(async (_id: string, path: string) => ({ bytes: new TextEncoder().encode(`contents of ${path}`) })),
     saveFileAs: vi.fn(async (_id: string, path: string, _confirmed?: boolean) => ({ saved: true as const, path: `/home/me/${path.split('/').at(-1)}` })),
     unlock: vi.fn(async (path: string, _password: string): Promise<OpenResult> => ({ ok: false, path, issues: [{ code: 'wrong-password' }], omitted: 0 })),
+    protect: vi.fn(async (_id: string, _request: unknown, _confirmed?: boolean): Promise<RewriteResult> => ({ done: true, path: '/home/me/a (protected).wsnp', replaced: false })),
     verify: vi.fn(async (_id: string) => {}),
     onIntegrity: (l: (e: IntegrityEvent) => void) => (listeners.integrity.add(l), () => void listeners.integrity.delete(l)),
     onOpenFile: (l: (t: { snapshotId: string; path: string }) => void) => (listeners.openFile.add(l), () => void listeners.openFile.delete(l)),
@@ -1299,5 +1300,161 @@ describe('protected files', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save As…' }))
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Continue' }))
     await waitFor(() => expect(api.saveFileAs).toHaveBeenCalledWith('p', 'assets/files/bundle.zip', true))
+  })
+})
+
+describe('adding, removing and changing a password', () => {
+  const protectedOne = (id = 'p', title = 'Locked page') => ({ ok: true as const, snapshot: snapshotInfo(id, title, { protected: true }), already: false })
+  const open = async (item: RegExp | string) => {
+    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: item }))
+  }
+  const type = (box: HTMLElement, label: string | RegExp, value: string) => fireEvent.change(within(box).getByLabelText(label), { target: { value } })
+
+  it('offers Protect for a file that is not protected, and Change and Remove for one that is, never for a snapshot converted from a ZIP', async () => {
+    show([ok('a', 'Alpha')])
+    await screen.findAllByRole('tab')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }))
+    expect((screen.getByRole('menuitem', { name: /Protect with a Password/ }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole('menuitem', { name: /Remove Password/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('menuitem', { name: /Change Password/ }) as HTMLButtonElement).disabled).toBe(true)
+    cleanup()
+    show([protectedOne()])
+    await screen.findAllByRole('tab')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'File' }))
+    expect((screen.getByRole('menuitem', { name: /Protect with a Password/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('menuitem', { name: /Remove Password/ }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole('menuitem', { name: /Change Password/ }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('asks for the new password twice, with the warning, and writes nothing until they agree and are long enough', async () => {
+    const { api } = show([ok('a', 'Alpha')])
+    await screen.findAllByRole('tab')
+    await open(/Protect with a Password/)
+    const box = await screen.findByRole('dialog', { name: 'Protect with a password' })
+    expect(box.textContent).toContain('cannot be opened again')
+    expect(box.textContent).toContain('does not store the password')
+    expect(document.activeElement).toBe(within(box).getByLabelText(/^New password/))
+    type(box, /^New password/, 'short')
+    type(box, 'Repeat the new password', 'short')
+    fireEvent.submit(box.querySelector('form')!)
+    expect(within(box).getByRole('alert').textContent).toContain('at least 8 characters')
+    type(box, /^New password/, 'a long enough one')
+    type(box, 'Repeat the new password', 'a long enough two')
+    fireEvent.submit(box.querySelector('form')!)
+    expect(within(box).getByRole('alert').textContent).toContain('not the same')
+    expect(api.protect).not.toHaveBeenCalled()
+    // Escape cancels.
+    fireEvent.keyDown(box, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Protect with a password' })).toBeNull()
+  })
+
+  it('writes the copy beside the original by default and says where, leaving the tab as it is', async () => {
+    const { api } = show([ok('a', 'Alpha')])
+    await screen.findAllByRole('tab')
+    await open(/Protect with a Password/)
+    const box = await screen.findByRole('dialog', { name: 'Protect with a password' })
+    expect((within(box).getByRole('checkbox', { name: /Move the original file to the trash/ }) as HTMLInputElement).checked).toBe(false)
+    type(box, /^New password/, 'a long enough one')
+    type(box, 'Repeat the new password', 'a long enough one')
+    fireEvent.submit(box.querySelector('form')!)
+    await waitFor(() => expect(api.protect).toHaveBeenCalledWith('a', { mode: 'protect', replace: false, newPassword: 'a long enough one' }, false))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Protect with a password' })).toBeNull())
+    expect(screen.getAllByRole('status').map((a) => a.textContent).join('|')).toContain('a (protected).wsnp was written next to the original')
+    expect(screen.getAllByRole('tab')).toHaveLength(1)
+  })
+
+  it('swaps the tab for the new file, opened with the new password, when the original goes to the trash', async () => {
+    const { api } = show([ok('a', 'Alpha')])
+    await screen.findAllByRole('tab')
+    api.protect.mockResolvedValueOnce({ done: true, path: '/home/me/a.wsnp', replaced: true })
+    api.unlock.mockImplementationOnce(async () => protectedOne('a2', 'Alpha'))
+    await open(/Protect with a Password/)
+    const box = await screen.findByRole('dialog', { name: 'Protect with a password' })
+    fireEvent.click(within(box).getByRole('checkbox', { name: /Move the original file to the trash/ }))
+    type(box, /^New password/, 'a long enough one')
+    type(box, 'Repeat the new password', 'a long enough one')
+    fireEvent.submit(box.querySelector('form')!)
+    await waitFor(() => expect(api.unlock).toHaveBeenCalledWith('/home/me/a.wsnp', 'a long enough one'))
+    await waitFor(() => expect(api.close).toHaveBeenCalledWith('a'))
+    await waitFor(() => expect(screen.getByRole('listbox', { name: 'Open Snapshots' }).querySelectorAll('[role=option]')).toHaveLength(1))
+  })
+
+  it('says it is working while the file is written, and does not take a second submit or a cancel', async () => {
+    const { api } = show([ok('a', 'Alpha')])
+    await screen.findAllByRole('tab')
+    let finish: (r: RewriteResult) => void = () => {}
+    api.protect.mockImplementationOnce(() => new Promise<RewriteResult>((resolve) => (finish = resolve)))
+    await open(/Protect with a Password/)
+    const box = await screen.findByRole('dialog', { name: 'Protect with a password' })
+    type(box, /^New password/, 'a long enough one')
+    type(box, 'Repeat the new password', 'a long enough one')
+    fireEvent.submit(box.querySelector('form')!)
+    await waitFor(() => expect(within(box).getByRole('status').textContent).toContain('this takes a moment'))
+    fireEvent.submit(box.querySelector('form')!)
+    fireEvent.keyDown(box, { key: 'Escape' })
+    expect(api.protect).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog', { name: 'Protect with a password' })).not.toBeNull()
+    await act(async () => finish({ done: true, path: '/home/me/a (protected).wsnp', replaced: false }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Protect with a password' })).toBeNull())
+  })
+
+  it('removes a password only after the dialog that says what that does, and asks again after a wrong one', async () => {
+    const { api } = show([protectedOne()])
+    await screen.findAllByRole('tab')
+    await open(/Remove Password/)
+    const box = await screen.findByRole('dialog', { name: 'Remove the password' })
+    expect(box.textContent).toContain('without a password')
+    expect(within(box).queryByLabelText(/^New password/)).toBeNull()
+    api.protect.mockResolvedValueOnce({ done: false, reason: 'wrong-password' })
+    type(box, 'Current password', 'nope')
+    fireEvent.submit(box.querySelector('form')!)
+    await waitFor(() => expect(within(box).getByRole('alert').textContent).toContain('That password does not open this file'))
+    expect(api.protect).toHaveBeenLastCalledWith('p', { mode: 'remove', replace: false, password: 'nope' }, true)
+    expect(screen.queryByRole('dialog', { name: 'Remove the password' })).not.toBeNull()
+    type(box, 'Current password', 'right one')
+    fireEvent.submit(box.querySelector('form')!)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Remove the password' })).toBeNull())
+    expect(api.protect).toHaveBeenLastCalledWith('p', { mode: 'remove', replace: false, password: 'right one' }, true)
+  })
+
+  it('opens the unprotected file in place of the protected one when the protected one goes to the trash', async () => {
+    const { api } = show([protectedOne()])
+    await screen.findAllByRole('tab')
+    api.protect.mockResolvedValueOnce({ done: true, path: '/home/me/p.wsnp', replaced: true })
+    api.openPaths.mockResolvedValueOnce([ok('p2', 'Locked page')])
+    await open(/Remove Password/)
+    const box = await screen.findByRole('dialog', { name: 'Remove the password' })
+    fireEvent.click(within(box).getByRole('checkbox', { name: /Move the protected file to the trash/ }))
+    type(box, 'Current password', 'right one')
+    fireEvent.submit(box.querySelector('form')!)
+    await waitFor(() => expect(api.openPaths).toHaveBeenCalledWith(['/home/me/p.wsnp']))
+    await waitFor(() => expect(api.close).toHaveBeenCalledWith('p'))
+  })
+
+  it('changes a password with the current one and the new one twice, from the context menu of the tab too', async () => {
+    const { api } = show([protectedOne()])
+    await screen.findAllByRole('tab')
+    fireEvent.contextMenu(screen.getAllByRole('tab')[0])
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Change Password/ }))
+    const box = await screen.findByRole('dialog', { name: 'Change the password' })
+    type(box, 'Current password', 'old one here')
+    type(box, /^New password/, 'brand new one')
+    type(box, 'Repeat the new password', 'brand new one')
+    fireEvent.submit(box.querySelector('form')!)
+    await waitFor(() => expect(api.protect).toHaveBeenCalledWith('p', { mode: 'change', replace: false, password: 'old one here', newPassword: 'brand new one' }, false))
+  })
+
+  it('says why it did not write, in plain words, and keeps the tab', async () => {
+    const { api } = show([ok('a', 'Alpha')])
+    await screen.findAllByRole('tab')
+    api.protect.mockResolvedValueOnce({ done: false, reason: 'verify-failed' })
+    await open(/Protect with a Password/)
+    const box = await screen.findByRole('dialog', { name: 'Protect with a password' })
+    type(box, /^New password/, 'a long enough one')
+    type(box, 'Repeat the new password', 'a long enough one')
+    fireEvent.submit(box.querySelector('form')!)
+    await waitFor(() => expect(screen.getAllByRole('alert').map((a) => a.textContent).join('|')).toContain('did not read back correctly'))
+    expect(screen.getAllByRole('tab')).toHaveLength(1)
   })
 })

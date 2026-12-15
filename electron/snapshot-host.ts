@@ -5,12 +5,13 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, webFrameMain, type IpcMainInvokeEvent, type Session, type WebContents, type WebFrameMain } from 'electron'
-import type { AppInfo, IntegrityEvent, OpenResult, OpenWithResult, PrintRequest, PrintResult, ReadResult, SaveResult, ZipList } from '../core/api.ts'
+import type { AppInfo, IntegrityEvent, OpenResult, OpenWithResult, PrintRequest, PrintResult, ProtectionRequest, ReadResult, RewriteResult, SaveResult, ZipList } from '../core/api.ts'
 import { openArchiveBuffer } from '../core/archive/reader.ts'
 import { extractSelection, type ExtractResult } from '../core/extract.ts'
 import { FRAME_SCRIPT } from '../core/frameScript.ts'
 import { BINARY_LIMIT, effectiveType, viewKind } from '../core/filekind.ts'
 import { imageDocument, textDocument } from '../core/printHtml.ts'
+import { rewrite } from '../core/protection/rewrite.ts'
 import type { RecentFiles } from '../core/recent.ts'
 import type { SessionStore } from '../core/session-store.ts'
 import type { SignerStore } from '../core/signers.ts'
@@ -49,16 +50,20 @@ export class SnapshotHost {
   private readonly recent: RecentFiles
   private readonly signers: SignerStore
   private readonly openExternal: (url: string) => void
+  private readonly trash: (file: string) => Promise<void>
+  /** One change of protection at a time: they write beside the same file, and each derives a key. */
+  private rewriting = false
 
   /** What the command line named is being opened: the interface is told what there is only when that is done. */
   startup: Promise<unknown> = Promise.resolve()
   private readonly session: SessionStore
 
-  constructor(recent: RecentFiles, signers: SignerStore, session: SessionStore, openExternal: (url: string) => void = (url) => void shell.openExternal(url)) {
+  constructor(recent: RecentFiles, signers: SignerStore, session: SessionStore, openExternal: (url: string) => void = (url) => void shell.openExternal(url), trash: (file: string) => Promise<void> = (file) => shell.trashItem(file)) {
     this.recent = recent
     this.signers = signers
     this.session = session
     this.openExternal = openExternal
+    this.trash = trash
   }
 
   /** Serves `wsnp://<id>/…` from the session and cancels what must not leave. */
@@ -177,6 +182,26 @@ export class SnapshotHost {
       if (win.isMinimized()) win.restore()
       win.focus()
     } else this.pending.push(...results)
+  }
+
+  /**
+   * Adds, removes or changes the password of the file a snapshot was opened from. The new file is written beside it and verified before anything else happens
+   * (core/protection/rewrite.ts); the passwords are used for this call and not kept. Removing a password writes an unprotected copy: without the user's yes
+   * (`confirmed`, the dialog the interface showed) nothing is written.
+   */
+  private async protect(id: string, request: ProtectionRequest, confirmed: boolean): Promise<RewriteResult> {
+    const snapshot = this.registry.get(id)
+    if (!snapshot) return { done: false, reason: 'no-snapshot' }
+    if (snapshot.converted) return { done: false, reason: 'converted' }
+    if (request.mode === 'remove' && !confirmed) return { done: false, reason: 'not-confirmed' }
+    if (Boolean(snapshot.protected) !== (request.mode !== 'protect')) return { done: false, reason: request.mode === 'protect' ? 'already-protected' : 'not-protected' }
+    if (this.rewriting) return { done: false, reason: 'error', message: 'Another change of password is still running.' }
+    this.rewriting = true
+    try {
+      return await rewrite({ source: snapshot.file, mode: request.mode, replace: request.replace, ...(request.password === undefined ? {} : { password: request.password }), ...(request.newPassword === undefined ? {} : { newPassword: request.newPassword }) }, { trash: this.trash })
+    } finally {
+      this.rewriting = false
+    }
   }
 
   /** Whether a file of this snapshot may be written unprotected now: the snapshot is not protected, or the user said yes to this. */
@@ -455,6 +480,12 @@ export class SnapshotHost {
       if (typeof file !== 'string' || typeof password !== 'string' || !password || password.length > MAX_PASSWORD) return { ok: false, path: typeof file === 'string' ? file : '', issues: [{ code: 'wrong-password' }], omitted: 0 }
       const [result] = await this.openPaths([file], password)
       return result
+    })
+    handle('wsnp:protect', (_win, id: unknown, request: unknown, confirmed: unknown): Promise<RewriteResult> | RewriteResult => {
+      const r = request as Partial<ProtectionRequest> | null
+      const text = (v: unknown) => v === undefined || (typeof v === 'string' && v.length <= MAX_PASSWORD)
+      if (typeof id !== 'string' || !r || typeof r !== 'object' || !(r.mode === 'protect' || r.mode === 'remove' || r.mode === 'change') || typeof r.replace !== 'boolean' || !text(r.password) || !text(r.newPassword)) return { done: false, reason: 'error' }
+      return this.protect(id, { mode: r.mode, replace: r.replace, ...(r.password === undefined ? {} : { password: r.password }), ...(r.newPassword === undefined ? {} : { newPassword: r.newPassword }) }, confirmed === true)
     })
     handle('wsnp:save-as', (win, id: unknown, name: unknown, confirmed: unknown): Promise<SaveResult> | SaveResult =>
       typeof id === 'string' && typeof name === 'string' ? this.save(win, id, name, confirmed === true) : { saved: false, reason: 'error' })

@@ -10,6 +10,10 @@ export interface Commands {
   print: () => void
   savePdf: () => void
   saveAsWsnp: () => void
+  /** Add, remove and change the password of the file on screen. */
+  protect: () => void
+  removePassword: () => void
+  changePassword: () => void
   quickOpen: () => void
   commandPalette: () => void
   goBack: () => void
@@ -37,6 +41,9 @@ export interface Commands {
   canPrint: boolean
   /** The snapshot on screen was converted from a ZIP saved by PageKeep. */
   canSaveWsnp: boolean
+  /** The file on screen can get a password / has one that can be removed or changed. */
+  canProtect: boolean
+  canUnprotect: boolean
   canGoBack: boolean
   canGoForward: boolean
   /** The tab on screen has a zoom: its own, or one it keeps for itself. */
@@ -85,6 +92,10 @@ export const MENUS: MenuDef[] = [
       { separator: true },
       { id: 'saveAsWsnp', label: t('menu.saveAsWsnp'), disabled: !c.canSaveWsnp, run: c.saveAsWsnp },
       { id: 'savePdf', label: t('menu.savePdf'), disabled: !c.canPrint, run: c.savePdf },
+      { separator: true },
+      { id: 'protect', label: t('menu.protect'), disabled: !c.canProtect, run: c.protect },
+      { id: 'changePassword', label: t('menu.changePassword'), disabled: !c.canUnprotect, run: c.changePassword },
+      { id: 'removePassword', label: t('menu.removePassword'), disabled: !c.canUnprotect, run: c.removePassword },
       { separator: true },
       { id: 'print', label: t('menu.print'), shortcut: shortcut('Ctrl+P'), disabled: !c.canPrint, run: c.print },
       { separator: true },

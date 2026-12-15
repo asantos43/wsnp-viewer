@@ -135,6 +135,14 @@ window stays usable.
 - A file with fewer than 100 000 or more than 10 000 000 key rounds, or from a version of the protection this viewer does not know, is refused, with the reason.
 - **Upgrade** (when it is offered) does not open protected files.
 
+### Adding, changing and removing a password
+
+With a file open, **File > Protect with a Password…** (or the same item in the context menu of its tab) asks for a new password twice (at least 8 characters). **Read the warning**: if you forget the password,
+nobody can open the file again, and the viewer keeps no copy of it. The protected copy is written **beside** the original as `Name (protected).wsnp`; the original is not touched. Tick *Move the original file to the trash*
+if you want the protected one to take its place: the original is moved only after the new file has been read back and checked. For a file that has a password, **Change Password…** needs the current one and a new one typed twice, and **Remove Password…**
+needs the current one and writes `Name (unprotected).wsnp`: that copy is not protected, and the dialog and its button say so. A wrong password says so and lets you try again; nothing is written. While the file is written and checked the dialog says it is working, and the window stays usable.
+If the program is stopped in the middle, a hidden working file (`.Name.….part`) may remain beside the original; delete it.
+
 ## Checking a file
 
 The viewer checks a file when it opens it, and again in the background:

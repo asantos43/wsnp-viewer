@@ -1,4 +1,5 @@
 import type { ExtractResult } from './extract.ts'
+import type { RewriteMode, RewriteResult } from './protection/rewrite.ts'
 import type { SnapshotInfo } from './snapshots.ts'
 import type { ZipEntryInfo } from './zip.ts'
 import type { IntegrityReport, Issue } from './validate/index.ts'
@@ -7,6 +8,18 @@ import type { IntegrityReport, Issue } from './validate/index.ts'
 export type OpenResult =
   | { ok: true; snapshot: SnapshotInfo; /** The file was open already: show its tab. */ already: boolean }
   | { ok: false; path: string; issues: Issue[]; omitted: number }
+
+export type { RewriteMode, RewriteResult }
+/** What the user chose in the dialog of Protect, Remove or Change Password. The passwords are used for this call only: not stored, not logged. */
+export interface ProtectionRequest {
+  mode: RewriteMode
+  /** The password the file has now (remove, change). */
+  password?: string
+  /** The password the new file will have (protect, change). */
+  newPassword?: string
+  /** Move the old file to the trash once the new one is verified, and give the new one its name. */
+  replace: boolean
+}
 
 export type ReadResult = { bytes: Uint8Array } | { error: 'no-snapshot' | 'no-file' | 'too-large' }
 /** `protected`: the snapshot is password-protected, and writing a file of it unprotected needs the user's yes (`confirmed`). */
@@ -80,6 +93,12 @@ export interface WsnpApi {
    * The answer is an ordinary `OpenResult`; a wrong password is a refusal with the issue `wrong-password`, to ask again.
    */
   unlock(path: string, password: string): Promise<OpenResult>
+  /**
+   * Adds, removes or changes the password of the file of a snapshot (FORMAT.md section 9, docs/VIEWER-GUIDELINES.md): a new file is written beside the old one,
+   * read back and verified, then put in place. Removing a password writes an unprotected copy, so it needs `confirmed` (the dialog the interface showed); without it
+   * nothing is done. The answer says where the new file is; the interface opens it.
+   */
+  protect(id: string, request: ProtectionRequest, confirmed?: boolean): Promise<RewriteResult>
   /** Starts the integrity pass (SHA-256 of every file); progress and the result arrive through `onIntegrity`. */
   verify(id: string): Promise<void>
   onIntegrity(listener: (event: IntegrityEvent) => void): () => void

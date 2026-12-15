@@ -111,15 +111,19 @@ export async function protectFile(from: string, to: string, protection: Protecti
   return plain
 }
 
-/** The parts of a protected file, read back with a few lines of ZIP parsing (every entry is stored): for the tests that cut and flip bytes in it. */
+/** The parts of a protected file, read back with a few lines of ZIP parsing through the central directory (every entry is stored): for the tests that cut and flip bytes in it. */
 export function partsOf(file: Buffer): { encryption: Record<string, unknown>; payload: Buffer; payloadAt: number } {
+  let end = file.length - 22
+  while (end >= 0 && file.readUInt32LE(end) !== 0x06054b50) end--
+  const count = file.readUInt16LE(end + 10)
   const entries = new Map<string, { at: number; size: number }>()
-  for (let at = 0; at + 30 <= file.length && file.readUInt32LE(at) === 0x04034b50; ) {
-    const size = file.readUInt32LE(at + 18)
-    const name = file.toString('utf8', at + 30, at + 30 + file.readUInt16LE(at + 26))
-    const data = at + 30 + file.readUInt16LE(at + 26) + file.readUInt16LE(at + 28)
-    entries.set(name, { at: data, size })
-    at = data + size
+  for (let i = 0, at = file.readUInt32LE(end + 16); i < count; i++) {
+    const size = file.readUInt32LE(at + 20)
+    const nameLength = file.readUInt16LE(at + 28)
+    const name = file.toString('utf8', at + 46, at + 46 + nameLength)
+    const local = file.readUInt32LE(at + 42)
+    entries.set(name, { at: local + 30 + file.readUInt16LE(local + 26) + file.readUInt16LE(local + 28), size })
+    at += 46 + nameLength + file.readUInt16LE(at + 30) + file.readUInt16LE(at + 32)
   }
   const enc = entries.get('encryption.json')!
   const payload = entries.get('_wsnp/encrypted')!

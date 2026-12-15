@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { AppInfo, ExtractResult, IntegrityEvent, OpenResult, OpenWithResult, PrintResult, SaveResult, WsnpApi, ZipList } from '../core/api.ts'
+import type { AppInfo, ExtractResult, IntegrityEvent, OpenResult, OpenWithResult, PrintResult, RewriteResult, SaveResult, WsnpApi, ZipList } from '../core/api.ts'
 
 /** What the interface may ask of the main process: nothing else crosses the boundary (core/api.ts). */
 const on = <T>(channel: string, listener: (value: T) => void) => {
@@ -20,6 +20,7 @@ const api: WsnpApi = {
   close: (id) => ipcRenderer.invoke('wsnp:close', id) as Promise<void>,
   readFile: (id, path) => ipcRenderer.invoke('wsnp:read-file', id, path),
   saveFileAs: (id, path, confirmed) => ipcRenderer.invoke('wsnp:save-as', id, path, confirmed),
+  protect: (id, request, confirmed) => ipcRenderer.invoke('wsnp:protect', id, request, confirmed === true) as Promise<RewriteResult>,
   unlock: (path, password) => ipcRenderer.invoke('wsnp:unlock', path, password) as Promise<OpenResult>,
   verify: (id) => ipcRenderer.invoke('wsnp:verify', id) as Promise<void>,
   onIntegrity: (listener) => on<IntegrityEvent>('wsnp:integrity', listener),

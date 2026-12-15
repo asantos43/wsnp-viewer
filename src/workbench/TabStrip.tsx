@@ -3,12 +3,13 @@ import { ContextMenu, type ContextMenuState } from '@/components/ContextMenu.tsx
 import { Icon } from '@/components/Icon.tsx'
 import { useI18n } from '@/i18n/context.tsx'
 import type { Action, Tab, Workspace } from '@/state/workspace.ts'
+import { protectionOf } from './availability.ts'
 import type { TabView } from './tabInfo.ts'
 
 const DRAG_TYPE = 'application/x-wsnp-tab'
 
 /** The tab strip: 35 px, as VS Code's, with preview (italic) and pinned tabs, drag to reorder, middle click and × to close, a context menu. */
-export function TabStrip({ ws, views, dispatch, onReveal, onCopy }: { ws: Workspace; views: Map<string, TabView>; dispatch: (a: Action) => void; onReveal: (snapshotId: string) => void; onCopy: (text: string) => void }) {
+export function TabStrip({ ws, views, dispatch, onReveal, onCopy, onProtect }: { ws: Workspace; views: Map<string, TabView>; dispatch: (a: Action) => void; onReveal: (snapshotId: string) => void; onCopy: (text: string) => void; onProtect: (snapshotId: string, mode: 'protect' | 'remove' | 'change') => void }) {
   const { t } = useI18n()
   const [menu, setMenu] = useState<ContextMenuState | null>(null)
   const [over, setOver] = useState<{ key: string; after: boolean } | null>(null)
@@ -35,6 +36,7 @@ export function TabStrip({ ws, views, dispatch, onReveal, onCopy }: { ws: Worksp
     event.preventDefault()
     const snapshot = ws.snapshots[tab.snapshotId]
     const source = snapshot?.manifest.source.url
+    const { canProtect, canUnprotect } = tab.view === 'settings' ? { canProtect: false, canUnprotect: false } : protectionOf(ws, tab.snapshotId)
     setMenu({
       x: event.clientX,
       y: event.clientY,
@@ -50,6 +52,12 @@ export function TabStrip({ ws, views, dispatch, onReveal, onCopy }: { ws: Worksp
         ...(tab.view === 'settings' ? [] : [{ id: 'metadata', label: t('tabs.showMetadata'), run: () => dispatch({ type: 'open-metadata', snapshotId: tab.snapshotId }) }]),
         ...(tab.view ? [] : tab.path === undefined ? [{ id: 'source', label: t('tabs.copySource'), disabled: !source, run: () => source && onCopy(source) }] : [{ id: 'path', label: t('tabs.copyPath'), run: () => onCopy(tab.path!) }]),
         ...(tab.view === 'settings' ? [] : [{ id: 'reveal', label: t('tabs.reveal'), run: () => onReveal(tab.snapshotId) }]),
+        ...(canProtect || canUnprotect
+          ? [
+              { separator: true } as const,
+              ...(canProtect ? [{ id: 'protect', label: t('tabs.protect'), run: () => onProtect(tab.snapshotId, 'protect') }] : [{ id: 'change', label: t('tabs.changePassword'), run: () => onProtect(tab.snapshotId, 'change') }, { id: 'remove', label: t('tabs.removePassword'), run: () => onProtect(tab.snapshotId, 'remove') }]),
+            ]
+          : []),
       ],
     })
   }
