@@ -220,9 +220,14 @@ test.describe('the address of a link', () => {
     const page = await launchRich()
     const tip = page.getByRole('tooltip')
     await expect(tip).toHaveCount(0)
-    const web = await centerOf(page, 'ext')
-    await pointer(page, web.x, web.y)
-    await expect(tip).toHaveText('https://example.com/more')
+    let web = { x: 0, y: 0 }
+    // (A move that comes before the page is ready for it says nothing: it is tried again.)
+    await expect(async () => {
+      web = await centerOf(page, 'ext')
+      await pointer(page, web.x + 1, web.y)
+      await pointer(page, web.x, web.y)
+      await expect(tip).toHaveText('https://example.com/more', { timeout: 1500 })
+    }).toPass({ timeout: 15_000 })
     const box = (await tip.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(web.x)
     expect(box.y).toBeGreaterThanOrEqual(web.y)
