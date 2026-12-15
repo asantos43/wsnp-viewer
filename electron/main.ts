@@ -50,7 +50,7 @@ if (process.argv.includes('--app-version')) {
   })
 
   app.whenReady().then(async () => {
-    host = new SnapshotHost(new RecentFiles(path.join(app.getPath('userData'), 'recent-files.json')), new SignerStore(path.join(app.getPath('userData'), 'trusted-signers.json')), new SessionStore(path.join(app.getPath('userData'), 'session.json')))
+    host = new SnapshotHost(new RecentFiles(path.join(app.getPath('userData'), 'recent-files.json')), new SignerStore(path.join(app.getPath('userData'), 'trusted-signers.json')), new SessionStore(path.join(app.getPath('userData'), 'session.json')), undefined, path.join(app.getPath('userData'), 'signing-key.json'))
     host.registerIpc(() => win)
     void host.sweepOldCopies()
     win = createMainWindow(host)

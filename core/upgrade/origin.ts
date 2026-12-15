@@ -18,7 +18,9 @@ const SIGNATURE_LIMIT = 16 * 1024
 export async function readOrigin(archive: Archive, manifest: Manifest): Promise<OriginInfo | undefined> {
   const entry = archive.get(ORIGINAL_MANIFEST)
   if (!entry) return undefined
-  const unreadable: OriginInfo = { matching: 0, total: 0, unreadable: true }
+  const signed = archive.get(ORIGINAL_SIGNATURE)
+  const wasSigned = signed !== undefined
+  const unreadable: OriginInfo = { matching: 0, total: 0, wasSigned, unreadable: true }
   if (entry.size > MANIFEST_LIMIT) return unreadable
   const bytes = await archive.read(ORIGINAL_MANIFEST)
   let files: unknown[]
@@ -34,8 +36,7 @@ export async function readOrigin(archive: Archive, manifest: Manifest): Promise<
     const record = f as { path?: unknown; sha256?: unknown } | null
     return typeof record?.path === 'string' && typeof record.sha256 === 'string' && now.get(record.path) === record.sha256
   }).length
-  const info: OriginInfo = { matching, total: files.length }
-  const signed = archive.get(ORIGINAL_SIGNATURE)
+  const info: OriginInfo = { matching, total: files.length, wasSigned }
   if (signed && signed.size <= SIGNATURE_LIMIT) {
     const signature = checkSignature(await archive.read(ORIGINAL_SIGNATURE), bytes)
     if (signature.state === 'valid') info.signer = { fingerprint: signature.fingerprint, fingerprintShort: signature.fingerprintShort }

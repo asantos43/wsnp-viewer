@@ -13,6 +13,15 @@ export interface KeyVault {
   decrypt(data: Buffer): Promise<{ result: string; shouldReEncrypt: boolean }>
 }
 
+/**
+ * On Linux a system without a keyring still says it can encrypt, with a key built into the program: any program of the user
+ * can then read the secret. `sample` is something the system has just encrypted: that key marks what it writes `v10`
+ * (a keyring's writes `v11` or later), also when a keyring was chosen but did not answer.
+ */
+export function linuxProtection(backend: string, sample: Buffer): KeyProtection {
+  return backend === 'basic_text' || backend === 'unknown' || sample.subarray(0, 3).toString('latin1') === 'v10' ? 'weak' : 'os'
+}
+
 export interface Signer {
   fingerprint: string
   /** `signature.json` for the bytes of a manifest. */

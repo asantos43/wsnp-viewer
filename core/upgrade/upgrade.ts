@@ -10,7 +10,7 @@ import { buildUpgrade } from './build.ts'
 import type { OfflineLibrary } from './library.ts'
 import { planUpgrade } from './plan.ts'
 import { KeyError, type Signer } from './signing-key.ts'
-import type { CurrentSigner, ReaderOptions, Refusal } from './types.ts'
+import type { CurrentSigner, Refusal, UpgradeChoice, UpgradeInspection, UpgradeOutcome } from './types.ts'
 
 export interface Trust {
   ownFingerprint(): Promise<string | undefined>
@@ -30,38 +30,13 @@ export interface UpgradeContext {
   now?: () => Date
 }
 
-/** What a file is, before anything is done to it (its files' bytes are not read yet: that happens on upgrading). */
-export type Inspection =
-  | ({ status: 'refused' } & Refusal)
-  | {
-      status: 'ready' | 'current'
-      title: string
-      outdated: boolean
-      reader: ReaderOptions | null
-      signer: CurrentSigner
-      /** The signer's fingerprint as people read it. */
-      fingerprint?: string
-      /** The SHA-256 of the manifest looked at: upgrading refuses a file that is no longer this one. */
-      manifest: string
-    }
+/** An inspection, with the SHA-256 of the manifest looked at: upgrading refuses a file that is no longer this one. */
+export type Inspection = Extract<UpgradeInspection, { status: 'refused' }> | (Exclude<UpgradeInspection, { status: 'refused' }> & { manifest: string })
 
-export interface UpgradeRequest {
+export interface UpgradeRequest extends UpgradeChoice {
   /** From the inspection. */
   manifest: string
-  /** The user accepted that the new signature attests only the upgrade (the file is unsigned or its signer not trusted). */
-  acceptUntrusted: boolean
-  options?: Partial<ReaderOptions>
 }
-
-export type UpgradeOutcome =
-  | { state: 'upgraded' }
-  | { state: 'current' }
-  | ({ state: 'refused' } & Refusal)
-  /**
-   * Something went wrong and the old file is where it was, except for `rename`: then the old file is in the trash and
-   * the new one is at `kept`.
-   */
-  | { state: 'failed'; step: 'consent' | 'changed' | 'key-unavailable' | 'key-locked' | 'write' | 'check' | 'trash' | 'rename'; detail?: string; kept?: string }
 
 const sha256 = (bytes: Buffer) => crypto.createHash('sha256').update(bytes).digest('hex')
 

@@ -50,6 +50,53 @@ export interface OriginInfo {
   /** Files of the earlier manifest whose path and SHA-256 the file still lists, out of `total`. */
   matching: number
   total: number
+  /** The record has a signature of the earlier manifest (which may or may not check). */
+  wasSigned: boolean
   /** The earlier manifest cannot be read. */
   unreadable?: boolean
 }
+
+/** What a file is, before anything is done to it. */
+export type UpgradeInspection =
+  | ({ status: 'refused' } & Refusal)
+  | {
+      /** `current`: the file has the scripts the viewer would write (an image reader's options can still be changed). */
+      status: 'ready' | 'current'
+      title: string
+      /** The file's offline scripts are not the ones the viewer would write. */
+      outdated: boolean
+      /** The image reader's options as the file has them; null when it has no image reader. */
+      reader: ReaderOptions | null
+      signer: CurrentSigner
+      /** The signer's fingerprint as people read it. */
+      fingerprint?: string
+    }
+
+/** One file of an upgrade the interface is preparing: `token` stands for it, so the interface never names a path. */
+export type UpgradeItem = { token: string; name: string } & UpgradeInspection
+
+export interface UpgradeListing {
+  items: UpgradeItem[]
+  /** How the viewer's signing key is kept, or would be. */
+  keyProtection: KeyProtection
+  /** Which of an image reader's options the viewer's scripts know. */
+  supports: ReaderOptions
+  /** The folder had more files than are listed. */
+  truncated: boolean
+}
+
+/** What the user chose for one file. */
+export interface UpgradeChoice {
+  /** The user accepted that the new signature attests only the upgrade (the file is unsigned or its signer not trusted). */
+  acceptUntrusted: boolean
+  options?: Partial<ReaderOptions>
+}
+
+export type UpgradeStep = 'consent' | 'changed' | 'key-unavailable' | 'key-locked' | 'write' | 'check' | 'trash' | 'rename'
+
+export type UpgradeOutcome =
+  | { state: 'upgraded' }
+  | { state: 'current' }
+  | ({ state: 'refused' } & Refusal)
+  /** Something went wrong and the old file is where it was, except for `rename`: then it is in the trash and the new one is at `kept`. */
+  | { state: 'failed'; step: UpgradeStep; detail?: string; kept?: string }
