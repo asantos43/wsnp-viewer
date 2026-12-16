@@ -110,9 +110,22 @@ first performance budgets.
 - **The snapshot host** (`electron/snapshot-host.ts`, `core/snapshots.ts`). One `SnapshotRegistry` holds the open snapshots (archive, manifest, media types) under unguessable ids; the host serves `wsnp://<id>/…` from the interface's session, cancels every request that is not the interface's own or a snapshot's request for itself, and offers the interface a small API over IPC (`core/api.ts`, exposed by `electron/preload.ts`): open, close, read a file, Save As, verify, open a link, copy, reveal, recent files. Only the window's top frame may call it; a snapshot's frame has no preload and is refused anyway. The interface gets plain data (`SnapshotInfo`), never an archive.
 - **Scripts.** Nothing a file carries runs. What a snapshot's page does on a click is the viewer's own script (`core/reader/`), which the main process puts in
   each frame of a snapshot as the frame is ready (`frame.executeJavaScript`, which the page's policy does not stop), once per document: the basic actions
-  (`data-wsnp-click`) in every document, and the standard behaviours in those that load a script of `_wsnp/`. The behaviours are PageKeep's modules,
+  (the triggers `data-wsnp-click`, `-change`, `-key` and `-hover`) in every document, and the standard behaviours in those that load a script of `_wsnp/`. The behaviours are PageKeep's modules,
   vendored byte for byte (`vendor/pagekeep-offline/`, `scripts/sync-offline.mjs`); `core/reader/behaviours.js` is what the viewer changes around them to
   keep the contracts of the specification. A frame written with a `sandbox` attribute that has no `allow-scripts` gets neither: Chromium runs no listener there.
+- **The triggers** (`core/reader/actions.js`; draft -01, Section 7.3). Four closed triggers, one list grammar (`parseActions`, `parseHover`, `parseKeys`: tested against
+  the ABNF of the draft, compiled in the test by `core/reader/abnf-regex.ts`, with an exhaustive sweep of the name characters and a fuzz). Every list is resolved
+  whole before anything changes (`resolve`), and the facts it changes (the `hidden` attribute and the classes) are noted as it is applied (`apply`). All the listeners
+  are on `window` in the capture phase, and those of the triggers are added before the click's, whose handler stops the clicks it applies: that is what makes a click
+  and a change on one control, or a tap on a button inside a hover, do both. *Change* applies on the browser's `change` event of what the user did (`isTrusted`:
+  a script's `dispatchEvent`, a reset and a restored state apply nothing), takes the closest element with the attribute and replaces `{value}` in the names after
+  parsing. *Key* takes a `keydown` (no modifier, not while composing) and leaves to fields everything but Escape, and to links, buttons, `summary` and the elements the
+  reader makes operable Enter and Space; the first valid binding found upward wins, and when it applies the key is cancelled and no other handler of the reader sees
+  it. *Hover* is the pointer of a mouse or a pen (`pointerover` and `pointerout` with `relatedTarget`: Chromium runs no capture listener above the element for
+  `pointerenter` and `pointerleave`), a keyboard focus that `:focus-visible` matches (asked again at each `focusin`), or a touch tap, until a tap lands outside; it applies once when the element
+  becomes hovered and puts back, in reverse, only the facts that still have the value the list gave them. An element with a hover that cannot take the focus and holds nothing that can
+  gets `tabindex` 0 (an explicit one is left alone). `aria-expanded` is refreshed on every element with a trigger and `aria-controls`. A pointer already inside an element when the document
+  loads does not apply its hover until it leaves and comes back (nothing applies at load).
 - **Links.** A navigation of a snapshot's frame to anything but its own files is cancelled. A web or mail address goes to the default browser when it is the
   address of the link the user clicked (`core/reader/clicks.js` records it), never because the page went there by itself. A web link inside a frame written
   with `srcdoc` opens nothing: the page's policy refuses the navigation before the application hears of it. A link to another file of the same snapshot is not shown in the frame: what a tab can show opens in one, and the rest (PDF, ZIP…) is offered with Save As. A drop on the window is opened by the file's path (`webUtils.getPathForFile`) and the window itself never navigates to a file.

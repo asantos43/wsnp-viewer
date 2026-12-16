@@ -44,7 +44,7 @@ The interface, named **WSNP Viewer**, is as close to Visual Studio Code (its Dar
 - Show the page in a sandboxed frame without `allow-same-origin` (or from an origin of its own),
   under a Content Security Policy that blocks every request leaving the snapshot, as in
   `FORMAT.md` section 10: no script carried by a file runs: the viewer
-  gives pages the standard behaviours and the basic actions with its own code (`draft-santos-wsnp-format-01`, Section 7).
+  gives pages the standard behaviours and the basic actions (the triggers click, change, key and hover) with its own code (`draft-santos-wsnp-format-01`, Section 7).
 - Serve each file with its `media_type` from the manifest.
 - The page must look and behave as it does unzipped: responsive, carousels, tabs, menus and
   galleries working.
